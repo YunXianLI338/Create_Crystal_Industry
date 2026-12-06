@@ -148,17 +148,6 @@ public class MechanicalCleanerBlockEntity extends KineticBlockEntity
     /** 客户端：正在渲染的幻影 */
     private final List<SuckPhantom> activePhantoms = new ArrayList<>();
 
-    // ===== 物理结构（Sable 的 sublevel）=====
-
-    /**
-     * 这台机器装在物理结构（飞船、载具）上时，它所在的那个 sublevel；不在物理结构上时为 {@code null}。
-     * <p>
-     * 惰性解析并缓存一个游戏刻：{@link #tryAbsorbDrop} 在同一 tick 里可能被掉落物事件问好几次，
-     * 没必要每次都去 plot 表里查（解析口径见 {@link SableSubLevelCompat#subLevelAt}）。
-     */
-    private Object subLevel;
-    private long subLevelTick = Long.MIN_VALUE;
-
     public MechanicalCleanerBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.MECHANICAL_CLEANER.get(), pos, state);
         airCurrent = new AirCurrent(this);
@@ -183,19 +172,9 @@ public class MechanicalCleanerBlockEntity extends KineticBlockEntity
      * （见 {@link #collectItemsFromNozzle}、{@link #tryAbsorbDrop} 与幻影起点）。
      */
     public Vec3 toLocalSpace(Vec3 worldPoint) {
-        return SableSubLevelCompat.toLocal(resolveSubLevel(), worldPoint);
-    }
-
-    /** 这台机器所在的 sublevel；不在物理结构上、或没装航空学时返回 {@code null}。 */
-    private Object resolveSubLevel() {
-        if (level == null)
-            return null;
-        long now = level.getGameTime();
-        if (now == subLevelTick)
-            return subLevel;
-        subLevelTick = now;
-        subLevel = SableSubLevelCompat.subLevelAt(level, worldPosition);
-        return subLevel;
+        // 锚点是这台机器自己的 worldPosition：Sable 按锚点所在 plot 区块判定它属于哪个结构，
+        // 拿被换算的那个点去问，可能查到相邻的结构上
+        return level == null ? worldPoint : SableSubLevelCompat.toLocalSpace(level, worldPosition, worldPoint);
     }
 
     /** 一次"吸入"的视觉事件：从被吸位置飞向方块中心 */
@@ -645,7 +624,7 @@ public class MechanicalCleanerBlockEntity extends KineticBlockEntity
      * 这段逻辑。
      */
     private int extendReachPastUnloadedSpace(int limit, Direction facing) {
-        if (level == null || resolveSubLevel() == null)
+        if (level == null || !SableSubLevelCompat.isInSubLevel(level, worldPosition))
             return limit;
         int physical = Math.max(0, (int) getMaxDistance());
         if (limit >= physical)

@@ -12,6 +12,12 @@ section at the top.
 
 ---
 
+## 1.0.15 · 2026-12-06
+
+### Changed
+
+- When absorbing items and packages on Create: Aeronautics contraptions, Mechanical Cleaners now resolve positions through Aeronautics' public API, noticeably reducing the extra server load this step adds when drops pile up.
+
 ## 1.0.14 · 2026-12-02
 
 ### Added

@@ -146,6 +146,10 @@ dependencies {
     // KubeJS 可选联动（脚本绑定 "CustomBudding"）：同样只编译期需要。
     // 运行时由玩家自行安装的 KubeJS 提供：它读本模组 jar 里的 kubejs.plugins.txt 时才会加载插件类
     compileOnly "dev.latvian.mods:kubejs-neoforge:${kubejs_version}"
+    // Sable（机械动力：航空学）的 companion API：只编译期需要，运行时由玩家安装的 Sable 的 jarJar 提供。
+    // 这份 35 KB 的接口 jar 放在 libs/ 里而不是走 Maven —— 本机连不上任何仓库，见 libs/README.md。
+    // 调用侧做了"缺类不加载"的隔离（integration/sable/SableBridge），没装 Sable 不会 NoClassDefFoundError
+    compileOnly files('libs/sable-companion-common-1.21.1-1.6.0.jar')
 }
 
 // 这段代码会在指定的资源目标中展开所有已声明的替换属性。

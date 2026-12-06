@@ -1,13 +1,11 @@
 package com.minecart.yunxian.integration.sable;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Vec3i;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 
-import java.lang.reflect.Constructor;
-import java.lang.reflect.Method;
+import java.util.function.Predicate;
 
 /**
  * 「Sable」（机械动力：航空学的物理结构底座）的可选兼容：把普通世界坐标和物理结构（sublevel）的局部坐标互相换算。
@@ -21,165 +19,130 @@ import java.lang.reflect.Method;
  * <p>
  * 另外 Sable 把 {@code ServerLevel#addFreshEntity} 里落在 plot 上的实体"踢"回了世界坐标
  * （{@code EntitySubLevelUtil#kickEntity}），因此掉落物事件拿到的是世界坐标，而"掉落物直接入库存"是从世界点
- * 沿六轴找吸尘器的——这里提供 {@link #checkInAnySpace}，让那段查找能顺着 Sable 自己的
- * {@code getAllIntersecting} 把点投进每个物理结构再各扫一遍。
+ * 沿六轴找吸尘器的——这里提供 {@link #checkInAnySpace}：直接走 Sable 自己的
+ * {@code findIncludingSubLevels}，先在主世界试一次，再对每个把点罩住的物理结构各试一次。
  * <p>
- * <b>为什么用反射</b>：航空学只是运行期的可选项，本模组没有也不该为它加编译期依赖（与
- * {@code FluidPackageCompat} 同一套做法）。真正用到的只有 Sable 的 {@code Sable.HELPER} 与几个
- * {@code companion} 数学类；没装时一次 {@link ModList} 判断就短路，行为与兼容层缺席时完全一致。
+ * <b>为什么本类一条 Sable 的类都不引用</b>：Sable 只是运行期可选项，本模组不能因为没装它就在加载期炸掉。
+ * 编译期我们确实有它的接口 jar（{@code libs/} 里那份 35 KB 的 companion），但运行期可能根本没有这些类；
+ * 一旦本类的方法签名或字段里出现 {@code SubLevelAccess} 之类的类型，HotSpot 校验本类时就会去加载它们，
+ * 没装 Sable 的存档直接 {@code NoClassDefFoundError}。所以真正的调用全放在包内的 {@link SableBridge} 里，
+ * 只有 {@link #isAvailable()} 为真之后才会第一次碰到那个类（那一条 {@code invokestatic} 才是它的首次主动使用），
+ * 没装 Sable 的整合包永远不会加载 {@code SableBridge}。
+ * <p>
+ * 兼容层只降级、不连累调用方：Sable 的 API 任何一步抛异常（含版本漂移造成的 {@code LinkageError}），
+ * 都让 {@link #disable()} 关掉这个兼容层，之后一律按"没装 Sable"的原版行为走。
  */
 public final class SableSubLevelCompat {
 
+    /** Sable 的 modid（取自它 jar 里的 {@code neoforge.mods.toml}） */
     private static final String MOD_ID = "sable";
-    private static final String HELPER_CLASS = "dev.ryanhcode.sable.Sable";
-    private static final String COMPANION = "dev.ryanhcode.sable.companion.";
-    private static final String BOUNDS_3D = COMPANION + "math.BoundingBox3d";
-    private static final String BOUNDS_3DC = COMPANION + "math.BoundingBox3dc";
-    private static final String POSE_3DC = COMPANION + "math.Pose3dc";
-    private static final String SUB_LEVEL_ACCESS = COMPANION + "SubLevelAccess";
 
-    /** 已经确认查不到（没装模组 / 版本对不上）：之后一律走原版路径 */
-    private static boolean unavailable;
+    private static final int UNKNOWN = 0;
+    private static final int AVAILABLE = 1;
+    private static final int UNAVAILABLE = 2;
 
-    /** 已经解析成功 */
-    private static boolean resolved;
-
-    private static Object helper;
-
-    /** {@code getContaining(Level, Vec3i)} → 该 plot 坐标所属的 sublevel（主世界坐标恒为 null） */
-    private static Method getContaining;
-    /** {@code getAllIntersecting(Level, BoundingBox3dc)} → 世界包围盒碰到的所有 sublevel */
-    private static Method getAllIntersecting;
-    /** {@code BoundingBox3d(BlockPos)} */
-    private static Constructor<?> boundsOfBlockPos;
-    /** {@code SubLevelAccess#logicalPose()} */
-    private static Method logicalPose;
-    /** {@code Pose3dc#transformPosition(Vec3)} */
-    private static Method transformPosition;
-    /** {@code Pose3dc#transformPositionInverse(Vec3)} */
-    private static Method transformPositionInverse;
+    /** {@link #UNKNOWN} / {@link #AVAILABLE} / {@link #UNAVAILABLE}；只在第一次判断时写，之后都是读 */
+    private static volatile int state = UNKNOWN;
 
     private SableSubLevelCompat() {
     }
 
-    /** 一次坐标空间的试探：{@code point} 是当前空间里的坐标（主世界，或某个物理结构的 plot 坐标）。 */
-    @FunctionalInterface
-    public interface SpaceCheck {
-        boolean test(Vec3 point);
+    /** Sable 是否可用；没装、或兼容层已因异常自我关闭时为 {@code false}。 */
+    public static boolean isAvailable() {
+        int current = state;
+        if (current != UNKNOWN)
+            return current == AVAILABLE;
+        // 加载早期的 ModList 可能还没建好：这时候不能就此判"没装"，留到下次再问
+        ModList mods = ModList.get();
+        if (mods == null)
+            return false;
+        boolean loaded = mods.isLoaded(MOD_ID);
+        state = loaded ? AVAILABLE : UNAVAILABLE;
+        return loaded;
+    }
+
+    /** 兼容层自我关闭：之后的调用一律退回原版路径，不再碰 Sable 的类。 */
+    static void disable() {
+        state = UNAVAILABLE;
     }
 
     /**
-     * 该坐标所在的物理结构；没装 Sable、或它不在任何物理结构里时返回 {@code null}。
+     * 该 plot 坐标是否落在某个物理结构里（主世界坐标恒为 {@code false}）。
      * <p>
-     * 注意 Sable 只按<b>区块所在的 plot</b> 查（{@code getContaining(Level, Vec3i)} 内部就是
-     * {@code plotContainer.getPlot(x >> 4, z >> 4)}），所以传进来的必须是这台机器自己的
-     * {@code worldPosition}——用实体位置或换算后的世界坐标是查不到的。
+     * Sable 只按<b>区块所在的 plot</b> 查（{@code getContaining(Level, Vec3i)} 内部就是
+     * {@code plotContainer.getPlot(x >> 4, z >> 4)}），所以传进来的必须是这台机器/这颗喷嘴自己的
+     * {@code worldPosition}——拿实体位置或换算后的世界坐标来问，查到的可能是别的结构。
      */
-    public static Object subLevelAt(Level level, BlockPos pos) {
-        if (level == null || pos == null || !resolve())
-            return null;
+    public static boolean isInSubLevel(Level level, BlockPos plotPos) {
+        if (level == null || plotPos == null || !isAvailable())
+            return false;
         try {
-            return getContaining.invoke(helper, level, pos);
-        } catch (ReflectiveOperationException | RuntimeException e) {
+            return SableBridge.isInSubLevel(level, plotPos);
+        } catch (Throwable failure) {
             disable();
-            return null;
+            return false;
         }
     }
 
-    /** 把物理结构里的局部坐标换成世界坐标；{@code subLevel} 为 {@code null} 时原样返回。 */
-    public static Vec3 toWorld(Object subLevel, Vec3 localPoint) {
-        return transform(subLevel, localPoint, transformPosition);
+    /**
+     * 把世界坐标换成 {@code anchor} 所在物理结构的局部坐标；不在物理结构上时原样返回。
+     * <p>
+     * 锚点必须是"这台机器自己的 {@code worldPosition}"，不是被换算的那个点：plot 区块与主世界区块共用同一套
+     * 区块坐标，拿实体位置去查会查错结构（甚至查到相邻结构上）。这台机器不在物理结构上时，
+     * 它整条判定链本来就在世界坐标里，换算是恒等变换。
+     */
+    public static Vec3 toLocalSpace(Level level, BlockPos anchor, Vec3 worldPoint) {
+        if (level == null || anchor == null || worldPoint == null || !isAvailable())
+            return worldPoint;
+        try {
+            return SableBridge.toLocalSpace(level, anchor, worldPoint);
+        } catch (Throwable failure) {
+            disable();
+            return worldPoint;
+        }
     }
 
-    /** 把世界坐标换成物理结构里的局部坐标；{@code subLevel} 为 {@code null} 时原样返回。 */
-    public static Vec3 toLocal(Object subLevel, Vec3 worldPoint) {
-        return transform(subLevel, worldPoint, transformPositionInverse);
+    /**
+     * 把世界坐标投进 {@code plotPos} 所在物理结构后，与 {@code plotPos} 的立方体距离是否不超过 {@code radius}。
+     * <p>
+     * 喷嘴（分散网）的登记表里存的是 plot 坐标，而落点是世界坐标，两者直接比距离在物理结构上恒超上限；
+     * 只有"这颗喷嘴确实在物理结构上"才需要这一步，普通世界里这条分支根本不会进。
+     * 比的是取整后的方块坐标（与调用方 {@code cubeDistance} 的口径一致），不是浮点距离。
+     */
+    public static boolean isNearPlotPoint(Level level, BlockPos plotPos, Vec3 worldPoint, int radius) {
+        if (level == null || plotPos == null || worldPoint == null || !isAvailable())
+            return false;
+        try {
+            return SableBridge.isNearPlotPoint(level, plotPos, worldPoint, radius);
+        } catch (Throwable failure) {
+            disable();
+            return false;
+        }
     }
 
     /**
      * 依次在「主世界」和「每个把该点罩在世界包围盒里的物理结构」各自的坐标系里试一次，命中即停。
      * <p>
-     * 主世界那一次永远先跑（也就是不装 Sable 时的原行为），之后的物理结构来自 Sable 自己的
-     * {@code getAllIntersecting}——它按世界包围盒查，所以"点落在物理结构外面"时不会误进 plot 坐标系。
-     * 任何反射异常都让兼容层自我关闭并退回主世界结果，不连累调用方。
+     * 主世界那一次永远先跑（也就是没装 Sable 时的原行为）；之后的物理结构由 Sable 自己的
+     * {@code findIncludingSubLevels} 给出——它的实现就是"先试主世界（{@code shouldCheckOrigin}），
+     * 再对 {@code getAllIntersecting} 拿到的每个结构做 {@code logicalPose().transformPositionInverse()}
+     * 换成局部坐标再试"，而且回调给的是现成的 {@link BlockPos}：调用方既不用自己造包围盒，
+     * 也不用把 {@link Vec3} 取整，少一层"坐标系对不上"的机会。
+     * <p>
+     * {@code check} 收到的是<b>当前空间</b>里的方块坐标；返回 {@code true} 表示"这台机器能收"。
+     * 没装 Sable 时这里等价于在主世界坐标上试一次。
      */
-    public static boolean checkInAnySpace(Level level, Vec3 worldPoint, SpaceCheck check) {
+    public static boolean checkInAnySpace(Level level, Vec3 worldPoint, Predicate<BlockPos> check) {
         if (worldPoint == null)
             return false;
-        if (check.test(worldPoint))
-            return true;
-        if (level == null || !resolve())
-            return false;
+        BlockPos vanilla = BlockPos.containing(worldPoint);
+        if (level == null || !isAvailable())
+            return check.test(vanilla);
         try {
-            Object bounds = boundsOfBlockPos.newInstance(BlockPos.containing(worldPoint));
-            Object found = getAllIntersecting.invoke(helper, level, bounds);
-            if (!(found instanceof Iterable<?> subLevels))
-                return false;
-            for (Object subLevel : subLevels) {
-                Vec3 local = toLocal(subLevel, worldPoint);
-                if (local != null && check.test(local))
-                    return true;
-            }
-        } catch (ReflectiveOperationException | RuntimeException e) {
+            return SableBridge.checkInAnySpace(level, worldPoint, check);
+        } catch (Throwable failure) {
             disable();
+            return check.test(vanilla);
         }
-        return false;
-    }
-
-    private static Vec3 transform(Object subLevel, Vec3 point, Method poseMethod) {
-        if (subLevel == null || point == null || poseMethod == null || logicalPose == null)
-            return point;
-        try {
-            Object pose = logicalPose.invoke(subLevel);
-            if (pose == null)
-                return point;
-            Object result = poseMethod.invoke(pose, point);
-            return result instanceof Vec3 vec ? vec : point;
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            disable();
-            return point;
-        }
-    }
-
-    private static boolean resolve() {
-        if (resolved)
-            return true;
-        if (unavailable)
-            return false;
-        // 加载早期的 ModList 可能还没建好，这时候不能就此判"没装"，留到下次再问
-        if (ModList.get() == null || !ModList.get().isLoaded(MOD_ID))
-            return false;
-        unavailable = true;
-        try {
-            helper = Class.forName(HELPER_CLASS).getField("HELPER").get(null);
-            if (helper == null)
-                return false;
-            Class<?> companion = helper.getClass();
-            getContaining = companion.getMethod("getContaining", Level.class, Vec3i.class);
-            getAllIntersecting = companion.getMethod("getAllIntersecting", Level.class, Class.forName(BOUNDS_3DC));
-            boundsOfBlockPos = Class.forName(BOUNDS_3D).getConstructor(BlockPos.class);
-            logicalPose = Class.forName(SUB_LEVEL_ACCESS).getMethod("logicalPose");
-            Class<?> pose = Class.forName(POSE_3DC);
-            transformPosition = pose.getMethod("transformPosition", Vec3.class);
-            transformPositionInverse = pose.getMethod("transformPositionInverse", Vec3.class);
-            resolved = true;
-            unavailable = false;
-            return true;
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            disable();
-            return false;
-        }
-    }
-
-    private static void disable() {
-        unavailable = true;
-        resolved = false;
-        helper = null;
-        getContaining = null;
-        getAllIntersecting = null;
-        boundsOfBlockPos = null;
-        logicalPose = null;
-        transformPosition = null;
-        transformPositionInverse = null;
     }
 }

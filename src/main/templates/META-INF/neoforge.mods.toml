@@ -95,3 +95,12 @@ type="optional"
 versionRange="[1.6.0,)"
 ordering="NONE"
 side="BOTH"
+
+# Sable（机械动力：航空学）是可选的物理结构前置：装了就让动力吸尘器认出飞船/载具上的方块与实体，
+# 不装则整条判定链留在世界坐标里（集成层只在 ModList.isLoaded("sable") 为真时才加载 SableBridge）
+[[dependencies."${mod_id}"]]
+modId="sable"
+type="optional"
+versionRange="[2.0.0,)"
+ordering="AFTER"
+side="BOTH"

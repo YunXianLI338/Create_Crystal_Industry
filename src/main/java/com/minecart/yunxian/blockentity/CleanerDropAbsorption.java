@@ -147,12 +147,11 @@ public final class CleanerDropAbsorption {
      */
     private static boolean absorbByAxis(ServerLevel level, Vec3 point, ItemStack stack) {
         return SableSubLevelCompat.checkInAnySpace(level, point,
-                spacePoint -> scanAxis(level, point, spacePoint, stack));
+                spaceOrigin -> scanAxis(level, point, spaceOrigin, stack));
     }
 
-    /** 在 {@code spacePoint} 所在的那个坐标系里沿六轴找吸尘器，命中就交给它复判。 */
-    private static boolean scanAxis(ServerLevel level, Vec3 point, Vec3 spacePoint, ItemStack stack) {
-        BlockPos origin = BlockPos.containing(spacePoint);
+    /** 在 {@code origin} 所在的那个坐标系里沿六轴找吸尘器，命中就交给它复判。 */
+    private static boolean scanAxis(ServerLevel level, Vec3 point, BlockPos origin, ItemStack stack) {
         Block block = ModBlocks.MECHANICAL_CLEANER.get();
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 
@@ -205,8 +204,9 @@ public final class CleanerDropAbsorption {
      * 没关系，那边会拦；少放就会漏收，所以半径取的是上限而不是当前真实半径。
      * <p>
      * 机器在物理结构上时，{@code origin}（落点，世界坐标）和 {@code nozzlePos}（登记表里的 plot 坐标）
-     * 不在一个坐标系里，世界距离没有意义，恒超出上限。这时先把落点投进该结构自己的坐标系再比一次——
-     * 只有"机器确实在某个物理结构上"才会走这一步，普通世界里这条分支根本不会进。
+     * 不在一个坐标系里，世界距离没有意义，恒超出上限。这时交给 {@link SableSubLevelCompat#isNearPlotPoint}：
+     * 把落点投进这颗喷嘴所在结构自己的坐标系再比一次——只有"喷嘴确实在某个物理结构上"才会走这一步，
+     * 普通世界里这条分支根本不会进。
      * <p>
      * 读那台机器之前先确认它的区块已经完整（{@code getChunkNow}）：这张表是懒清理的，机器可能在前一刻
      * 随区块卸载、也可能已被拆掉，而 {@code level.getBlockEntity} 在区块还没就绪时会阻塞等待生成——
@@ -232,12 +232,9 @@ public final class CleanerDropAbsorption {
                 cursor.remove();
                 continue;
             }
-            if (cubeDistance(origin, nozzlePos) > radius) {
-                Object subLevel = SableSubLevelCompat.subLevelAt(level, nozzlePos);
-                if (subLevel == null
-                        || cubeDistance(BlockPos.containing(SableSubLevelCompat.toLocal(subLevel, point)), nozzlePos) > radius) {
-                    continue;
-                }
+            if (cubeDistance(origin, nozzlePos) > radius
+                    && !SableSubLevelCompat.isNearPlotPoint(level, nozzlePos, point, radius)) {
+                continue;
             }
             BlockPos cleanerPos = entry.getKey();
             LevelChunk chunk = readyChunk(level, cleanerPos);
