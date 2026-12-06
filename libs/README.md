@@ -31,3 +31,46 @@ Copyright (c) 2026 RyanHCode
 
 `sable-neoforge-*.jar` 有 13 MB，且要用的类全在它的 jar-in-jar 里——Gradle 的 `compileOnly files(...)`
 看不到 jar 内的嵌套 jar，只能解出来单独引用。
+
+## mixinlite-0.2.0.jar
+
+[MixinLite](https://github.com/MoePus/MixinLite) 0.2.0：给 Mixin 追加两种注入器——
+`@InjectLite`（注入回调但不分配 `CallbackInfo`）和 `@MethodScope`（enter/exit 成对包住方法体，
+不装箱）。我们用它在高频注入点上省掉每次调用的 `CallbackInfo` / `CallbackInfoReturnable` 分配。
+
+### 和 sable companion 的区别：这份要**打进**本模组
+
+`compileOnly` + `runtimeOnly` + `jarJar`：编译期用类路径，打包时由 `jarJar` 塞进
+`META-INF/jarjar/`，玩家不需要额外装 MixinLite。
+
+`runtimeOnly` 是给**开发环境**用的，不是冗余：`jarJar` 只在打包产物里生效，`runClient`
+不会把嵌套 jar 挂上运行期 classpath。少这一行的话，Mixin 会用 `Class.forName` 去加载
+`org.mixinlite.platform.MixinLiteConfigPlugin` 并失败，日志里是一行
+`Error loading companion plugin class [...] ClassNotFoundException`；随后插件 `onLoad`
+没跑、两个注入器没注册，所有 `@InjectLite` 会被 Mixin **静默跳过**（注入了个寂寞，
+既不报错也不生效）——2026-12-06 实际踩过：成就和共振过滤器描边同时失效，查日志才定位到。
+
+### 来源与校验
+
+- 坐标：`org.mixinlite:mixinlite:0.2.0`，仓库 `https://moepus.github.io/MixinLite/`
+- 大小：36,374 字节；SHA256 `83ABBE95311D9EC77CE4E91CD2A31FD8E50F835CC7B7E484D2F98703DB3B44B2`
+- jar 内 `META-INF/MANIFEST.MF` 写着 `MixinConfigs: mixinlite.init.mixins.json` + `FMLModType: GAMELIBRARY`。
+  **但 FML 4.0.43（NeoForge 21.1.248）不读 manifest 里这个属性**（配置只来自 mods.toml 的 `[[mixins]]`
+  或 `--mixinConfig` 启动参数，见 `ModFile.identifyMods()` / `LoadingModList.addMixinConfigs()`），
+  所以本模组把上游那份 4 行配置复制成 `src/main/resources/mixinlite.init.mixins.json`，
+  在 `neoforge.mods.toml` 里用 `[[mixins]]` 注册——插件 `org.mixinlite.platform.MixinLiteConfigPlugin`
+  在 `onLoad` 里把两个注入器注册进 Mixin。
+- 升级时核对：`InjectLite` 的属性表（method/at/cancel/cancelOnNonNull/remap）与
+  `MixinLiteBootstrap.init()` 是否仍只注册这两个注入器。
+
+### 许可
+
+MIT，Copyright (c) 2026 MoePus。MIT 要求在分发副本里带上版权声明与许可全文，所以
+jar 是原样分发的（`jarJar` 打进 `META-INF/jarjar/`，一个字节没改，`libs/` 里的 SHA256 与
+从上游 Maven 下载的一致），其内部的 `META-INF/LICENSE` 就是那份声明与全文，本仓库不再另抄一份。
+
+jar 内还有 `META-INF/LICENSE_MixinExtras`（MIT，Copyright (c) 2022-present LlamaLad7），
+是上游自带的第三方声明，同样随 jar 一起分发。
+
+我们从这个 jar 里复制的唯一内容，是那 4 行 `mixinlite.init.mixins.json`（注册插件用）；它的
+许可同样由随模组分发的 jar 与其 `META-INF/LICENSE` 覆盖。

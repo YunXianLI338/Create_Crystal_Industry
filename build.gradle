@@ -150,6 +150,14 @@ dependencies {
     // 这份 35 KB 的接口 jar 放在 libs/ 里而不是走 Maven —— 本机连不上任何仓库，见 libs/README.md。
     // 调用侧做了"缺类不加载"的隔离（integration/sable/SableBridge），没装 Sable 不会 NoClassDefFoundError
     compileOnly files('libs/sable-companion-common-1.21.1-1.6.0.jar')
+    // MixinLite：高频注入点用 @InjectLite 省掉每次调用分配的 CallbackInfo。
+    // 这份要随本模组分发（jarJar 进 META-INF/jarjar/），玩家不需要额外安装；说明见 libs/README.md。
+    // runtimeOnly 是给开发环境用的：jarJar 只在打包产物里生效，runClient 不会把嵌套 jar 挂上
+    // classpath，于是 Mixin 用 Class.forName 找 org.mixinlite.platform.MixinLiteConfigPlugin 时会
+    // ClassNotFoundException（2026-12-06 实测：配置能注册、插件加载失败，@InjectLite 因此一个都没生效）
+    compileOnly files('libs/mixinlite-0.2.0.jar')
+    runtimeOnly files('libs/mixinlite-0.2.0.jar')
+    jarJar files('libs/mixinlite-0.2.0.jar')
 }
 
 // 这段代码会在指定的资源目标中展开所有已声明的替换属性。

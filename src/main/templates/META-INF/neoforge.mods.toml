@@ -41,6 +41,10 @@ config = "${mod_id}.mixins.json"
 # 这两个模组不是硬依赖，配置写成 "required": false，并由 CompatMixinPlugin 在目标类不存在时整条跳过。
 [[mixins]]
 config = "create_crystal_industry.compat.mixins.json"
+# MixinLite 的初始化配置：它的 jar 由 jarJar 打进本模组，而 FML 4.0.43 不读 jar 清单里的
+# MixinConfigs（配置只来自这个 [[mixins]] 块），所以把它自带的 4 行配置复制进本模组并在这里注册。
+[[mixins]]
+config = "mixinlite.init.mixins.json"
 
 # The [[accessTransformers]] block allows you to declare where your AT file is.
 # If this block is omitted, a fallback attempt will be made to load an AT from META-INF/accesstransformer.cfg

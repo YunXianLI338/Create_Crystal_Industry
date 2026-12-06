@@ -10,12 +10,11 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
+import org.mixinlite.injector.InjectLite;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(NozzleBlockEntity.class)
 public abstract class NozzleBlockEntityMixin {
@@ -51,8 +50,9 @@ public abstract class NozzleBlockEntityMixin {
     }
 
     // ③ 清理历史残留：如果玩家穿鞋前已经在 pushingEntities 里，先清一次（之后不会再被加回）
-    @Inject(method = "tick", at = @At("HEAD"))
-    private void yunxian$removeImmunePlayers(CallbackInfo ci) {
+    //    用 MixinLite 的 @InjectLite：tick 每刻都会跑，省掉每次调用新建的 CallbackInfo
+    @InjectLite(method = "tick", at = @At("HEAD"))
+    private void yunxian$removeImmunePlayers() {
         pushingEntities.removeIf(entity -> {
             if (!FanImmunityHelper.isImmune(entity)) {
                 return false;

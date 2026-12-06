@@ -1,0 +1,5 @@
+{
+  "minVersion": "0.8",
+  "plugin": "org.mixinlite.platform.MixinLiteConfigPlugin",
+  "package": "org.mixinlite.platform.mixins"
+}

@@ -9,6 +9,21 @@
 
 ---
 
+## 1.0.16-beta.1 · 2026-12-06
+
+### 新增
+
+- 接入 MixinLite 0.2.0：`AirCurrentMixin`、`BlockEntityBehaviourMixin`、`NozzleBlockEntityMixin` 里共四处 `@Inject` 换成 `@InjectLite`，回调不再带 `CallbackInfo`，也不再为每次注入分配参数数组。
+
+### 修改
+
+- 构建里给 MixinLite 配了 `compileOnly` + `runtimeOnly` + `jarJar`，jar 随模组打进 `META-INF/jarjar/`，玩家不需要另装。
+- 注册方式改成：把上游的 `mixinlite.init.mixins.json` 复制进本模组资源，再加进 `neoforge.mods.toml` 的第三个 `[[mixins]]`，由插件在 `onLoad` 里注册两个注入器。FML 4.0.43 不读 jar 清单里的 `MixinConfigs`，所以不能只靠上游说的自动加载。
+
+### 修复
+
+- 开发环境运行（`runClient`）时 `jarJar` 不生效，MixinLite 的配置插件类加载失败，`@InjectLite` 被 Mixin 静默跳过，导致成就「巍然不动」与共振过滤器的元件描边都不触发；补上 `runtimeOnly` 后恢复。
+
 ## 1.0.15 · 2026-12-06
 
 ### 修改

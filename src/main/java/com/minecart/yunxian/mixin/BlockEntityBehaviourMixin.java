@@ -3,10 +3,9 @@ package com.minecart.yunxian.mixin;
 import com.minecart.yunxian.client.ResonanceFilterHolderTracker;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import com.simibubi.create.foundation.blockEntity.behaviour.filtering.FilteringBehaviour;
+import org.mixinlite.injector.InjectLite;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * 让每个过滤行为每 tick 自报一次家门，交给客户端的
@@ -23,8 +22,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(BlockEntityBehaviour.class)
 public abstract class BlockEntityBehaviourMixin {
 
-    @Inject(method = "tick", at = @At("HEAD"))
-    private void yunxian$trackResonanceFilterHolder(CallbackInfo ci) {
+    @InjectLite(method = "tick", at = @At("HEAD"))
+    private void yunxian$trackResonanceFilterHolder() {
         if ((Object) this instanceof FilteringBehaviour filtering)
             ResonanceFilterHolderTracker.track(filtering);
     }

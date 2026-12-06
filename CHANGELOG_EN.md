@@ -12,6 +12,21 @@ section at the top.
 
 ---
 
+## 1.0.16-beta.1 · 2026-12-06
+
+### Added
+
+- Brought in MixinLite 0.2.0: four `@Inject` hooks in `AirCurrentMixin`, `BlockEntityBehaviourMixin` and `NozzleBlockEntityMixin` now use `@InjectLite`, so the callbacks no longer take a `CallbackInfo` and no longer allocate an argument array per injection.
+
+### Changed
+
+- The build now declares MixinLite as `compileOnly` + `runtimeOnly` + `jarJar`, so the jar ships inside `META-INF/jarjar/` and players do not install it separately.
+- Registration now copies the upstream `mixinlite.init.mixins.json` into this mod's resources and adds it as a third `[[mixins]]` entry in `neoforge.mods.toml`, letting the plugin register both injectors in `onLoad`. FML 4.0.43 does not read `MixinConfigs` from the jar manifest, so the automatic loading upstream describes does not hold.
+
+### Fixed
+
+- In the development environment (`runClient`) `jarJar` does not apply, the MixinLite config plugin failed to load and `@InjectLite` was silently skipped by Mixin, which stopped the "Unshaken" advancement and the resonance filter outline from triggering; adding `runtimeOnly` restores both.
+
 ## 1.0.15 · 2026-12-06
 
 ### Changed
