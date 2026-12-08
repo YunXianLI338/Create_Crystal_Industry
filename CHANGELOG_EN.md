@@ -12,6 +12,12 @@ section at the top.
 
 ---
 
+## 1.0.16-beta.2 · 2026-12-08
+
+### Fixed
+
+- Installing this mod together with another mod that also bundles MixinLite made the game crash during startup (`Found duplicate plugins or libraries` in the log). This mod used to embed MixinLite as a local file, so the library's identity did not match the one embedded from Maven coordinates, and the game loaded both as separate libraries. It is now pulled in as `org.mixinlite:mixinlite` from Maven, which lets the two copies be merged.
+
 ## 1.0.16-beta.1 · 2026-12-06
 
 ### Added

@@ -32,11 +32,29 @@ Copyright (c) 2026 RyanHCode
 `sable-neoforge-*.jar` 有 13 MB，且要用的类全在它的 jar-in-jar 里——Gradle 的 `compileOnly files(...)`
 看不到 jar 内的嵌套 jar，只能解出来单独引用。
 
-## mixinlite-0.2.0.jar
+## mixinlite（不在本目录，走 Maven 坐标）
 
 [MixinLite](https://github.com/MoePus/MixinLite) 0.2.0：给 Mixin 追加两种注入器——
 `@InjectLite`（注入回调但不分配 `CallbackInfo`）和 `@MethodScope`（enter/exit 成对包住方法体，
 不装箱）。我们用它在高频注入点上省掉每次调用的 `CallbackInfo` / `CallbackInfoReturnable` 分配。
+
+坐标 `org.mixinlite:mixinlite:0.2.0`，仓库 `https://moepus.github.io/MixinLite/`，
+在 `build.gradle` 的 `repositories` 里用 `exclusiveContent` 把这个 group 独占给它。
+
+### 为什么用坐标而不是放一份 jar 在这里
+
+这份要有 **jarJar 身份**，而身份必须和别的模组内嵌的同一份库对得上，否则会崩游戏：
+
+- 本地文件依赖（`files(...)`）没有 maven 坐标，moddev 会记成 `group=""` + 版本 = 文件 MD5，
+  产物 `META-INF/jarjar/metadata.json` 里是 `"" : "MixinLite" [c79f0ae6...]`；
+- 别的模组若按 `org.mixinlite:mixinlite` 内嵌同一份库，FML 的 `JarSelector` 只按
+  `(group, artifact)` 合并版本，两个 identifier 互不相干，于是两份副本都被加载；
+- `UniqueModListBuilder` 再按 jar 模块名分组库文件，同名超过一份就报
+  `fml.modloadingissue.duplicate_mod`（日志 `Found duplicate plugins or libraries:`）并
+  **抛异常终止启动**——这份 jar 的 `Automatic-Module-Name` 是 `MixinLite`，两份必然同名。
+
+换成本地 maven 布局（`repo/org/mixinlite/...` + 手写 pom）也能解决身份问题，但坐标仓库本身
+可用，就直接用官方仓库，少维护一个目录。
 
 ### 和 sable companion 的区别：这份要**打进**本模组
 
@@ -53,7 +71,9 @@ Copyright (c) 2026 RyanHCode
 ### 来源与校验
 
 - 坐标：`org.mixinlite:mixinlite:0.2.0`，仓库 `https://moepus.github.io/MixinLite/`
+- 版本号在 `gradle.properties` 的 `mixinlite_version`；升级时改那一处即可
 - 大小：36,374 字节；SHA256 `83ABBE95311D9EC77CE4E91CD2A31FD8E50F835CC7B7E484D2F98703DB3B44B2`
+  （解包 `META-INF/jarjar/mixinlite-0.2.0.jar` 核对，应与此一致）
 - jar 内 `META-INF/MANIFEST.MF` 写着 `MixinConfigs: mixinlite.init.mixins.json` + `FMLModType: GAMELIBRARY`。
   **但 FML 4.0.43（NeoForge 21.1.248）不读 manifest 里这个属性**（配置只来自 mods.toml 的 `[[mixins]]`
   或 `--mixinConfig` 启动参数，见 `ModFile.identifyMods()` / `LoadingModList.addMixinConfigs()`），
@@ -66,8 +86,8 @@ Copyright (c) 2026 RyanHCode
 ### 许可
 
 MIT，Copyright (c) 2026 MoePus。MIT 要求在分发副本里带上版权声明与许可全文，所以
-jar 是原样分发的（`jarJar` 打进 `META-INF/jarjar/`，一个字节没改，`libs/` 里的 SHA256 与
-从上游 Maven 下载的一致），其内部的 `META-INF/LICENSE` 就是那份声明与全文，本仓库不再另抄一份。
+jar 由 `jarJar` 原样打进 `META-INF/jarjar/`（一个字节没改，SHA256 与上游一致），
+其内部的 `META-INF/LICENSE` 就是那份声明与全文，本仓库不再另抄一份。
 
 jar 内还有 `META-INF/LICENSE_MixinExtras`（MIT，Copyright (c) 2022-present LlamaLad7），
 是上游自带的第三方声明，同样随 jar 一起分发。

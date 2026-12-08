@@ -9,6 +9,12 @@
 
 ---
 
+## 1.0.16-beta.2 · 2026-12-08
+
+### 修复
+
+- 与其它同样内嵌 MixinLite 的模组同时安装时，Minecraft 会在启动阶段直接崩溃（日志是 `Found duplicate plugins or libraries`）。原因是本模组此前把 MixinLite 当作本地文件打进 jar，包的标识与按 Maven 坐标内嵌该库的模组对不上，游戏会当成两份不同的库同时加载。现在改为按 Maven 坐标 `org.mixinlite:mixinlite` 引入，同一份库可以被合并。
+
 ## 1.0.16-beta.1 · 2026-12-06
 
 ### 新增

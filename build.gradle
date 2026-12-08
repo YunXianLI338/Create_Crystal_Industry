@@ -9,6 +9,17 @@ version = mod_version
 group = mod_group_id
 
 repositories {
+    // MixinLite 只在自己的 GitHub Pages 仓库发布，且必须按 maven 坐标解析：
+    // 本地文件依赖会被 jarJar 记成空 group + 文件 MD5 当版本，和别的模组内嵌的同一份库
+    // 对不上，两份都会加载，FML 的 UniqueModListBuilder 会以 duplicate_mod 直接崩游戏。
+    exclusiveContent {
+        forRepository {
+            maven { url = uri("https://moepus.github.io/MixinLite/") }
+        }
+        filter {
+            includeGroup "org.mixinlite"
+        }
+    }
     maven { url = "https://maven.aliyun.com/repository/public" }
     maven { url = "https://maven.aliyun.com/repository/gradle-plugin" }
     maven { url = "https://maven.neoforged.net/releases" }
@@ -151,13 +162,16 @@ dependencies {
     // 调用侧做了"缺类不加载"的隔离（integration/sable/SableBridge），没装 Sable 不会 NoClassDefFoundError
     compileOnly files('libs/sable-companion-common-1.21.1-1.6.0.jar')
     // MixinLite：高频注入点用 @InjectLite 省掉每次调用分配的 CallbackInfo。
+    // 必须走 maven 坐标（仓库见上面 repositories 的 exclusiveContent），不能再用 libs/ 里的本地 jar：
+    // 文件依赖会被 jarJar 记成 group="" + 版本=文件 MD5，与别的模组内嵌的 org.mixinlite:mixinlite
+    // 是两个 identifier，FML 不会合并，两份同名库会以 duplicate_mod 崩在启动阶段。
     // 这份要随本模组分发（jarJar 进 META-INF/jarjar/），玩家不需要额外安装；说明见 libs/README.md。
     // runtimeOnly 是给开发环境用的：jarJar 只在打包产物里生效，runClient 不会把嵌套 jar 挂上
     // classpath，于是 Mixin 用 Class.forName 找 org.mixinlite.platform.MixinLiteConfigPlugin 时会
     // ClassNotFoundException（2026-12-06 实测：配置能注册、插件加载失败，@InjectLite 因此一个都没生效）
-    compileOnly files('libs/mixinlite-0.2.0.jar')
-    runtimeOnly files('libs/mixinlite-0.2.0.jar')
-    jarJar files('libs/mixinlite-0.2.0.jar')
+    compileOnly "org.mixinlite:mixinlite:${mixinlite_version}"
+    runtimeOnly "org.mixinlite:mixinlite:${mixinlite_version}"
+    jarJar "org.mixinlite:mixinlite:${mixinlite_version}"
 }
 
 // 这段代码会在指定的资源目标中展开所有已声明的替换属性。
