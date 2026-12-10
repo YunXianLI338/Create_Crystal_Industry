@@ -1,0 +1,7 @@
+{
+	"parent": "create_crystal_industry:block/resonance_link/block",
+	"ambientocclusion": false,
+	"textures": {
+		"0": "create_crystal_industry:block/resonance_link/link_base_powered"
+	}
+}
