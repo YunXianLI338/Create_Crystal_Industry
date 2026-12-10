@@ -1,0 +1,24 @@
+{
+	"format_version": "1.9.0",
+	"credit": "Made with Blockbench",
+	"parent": "block/block",
+	"textures": {
+		"4": "create_crystal_industry:block/resonance_link/packager_resonance",
+		"particle": "create_crystal_industry:block/resonance_link/packager_resonance"
+	},
+	"elements": [
+		{
+			"from": [-0.01, 2, -0.01],
+			"to": [16.01, 4.01, 16.01],
+			"shade": false,
+			"rotation": {"angle": 0, "axis": "y", "origin": [-0.01, 0, -0.01]},
+			"faces": {
+				"north": {"uv": [0, 6, 8, 7], "texture": "#4"},
+				"east": {"uv": [0, 6, 8, 7], "texture": "#4"},
+				"south": {"uv": [0, 6, 8, 7], "texture": "#4"},
+				"west": {"uv": [0, 6, 8, 7], "texture": "#4"},
+				"up": {"uv": [8, 0, 16, 8], "texture": "#4"}
+			}
+		}
+	]
+}
