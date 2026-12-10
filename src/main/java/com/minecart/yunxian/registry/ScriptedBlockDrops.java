@@ -22,8 +22,9 @@ import net.neoforged.neoforge.event.level.BlockDropsEvent;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * 脚本（KubeJS）注册的芽/簇的掉落规则：<b>精准采集掉本体，否则掉配置的物品</b>
- * （数量受时运加成，默认什么都不掉）——与本模组自带芽/簇的行为一致。
+ * 脚本（KubeJS）注册的芽/簇/母岩的掉落规则：<b>芽与簇精准采集掉本体，否则掉配置的物品</b>
+ * （数量受时运加成，默认什么都不掉）；<b>母岩不论有没有精准采集，都只掉配置的物品</b>（默认什么都不掉）
+ * ——与本模组自带方块的行为一致（母岩本体只能靠智能钻头的精准采集模式取得）。
  * <p>
  * 为什么不用战利品表：KubeJS 的 {@code BlockBuilder#generateLootTable()} 虽然能覆写，
  * 但在 2101 里**没有任何调用者**（只被标了 {@code @Deprecated(forRemoval)}），覆写了也不生效；
@@ -38,21 +39,35 @@ public final class ScriptedBlockDrops {
     private ScriptedBlockDrops() {
     }
 
-    /** 一条规则：普通破坏时掉落的物品（空 = 什么都不掉）与数量 */
-    private record Rule(Optional<ResourceLocation> item, int count) {
+    /**
+     * 一条规则：普通破坏时掉落的物品（空 = 什么都不掉）与数量。
+     * {@code budding} = 这是母岩的规则：精准采集也不掉本体，只掉 {@code item}。
+     */
+    private record Rule(Optional<ResourceLocation> item, int count, boolean budding) {
     }
 
     private static final Map<ResourceLocation, Rule> RULES = new ConcurrentHashMap<>();
 
     /**
-     * 登记一条规则。
+     * 登记一条芽/簇规则：<b>精准采集掉方块本体</b>，否则掉 {@code dropItem}。
      *
      * @param blockId   方块 id
-     * @param dropItem  普通破坏时掉落的物品 id；null = 什么都不掉（精准采集始终掉方块本体）
+     * @param dropItem  普通破坏时掉落的物品 id；null = 什么都不掉
      * @param dropCount 掉落数量（小于 1 时按 1 处理）
      */
     public static void register(ResourceLocation blockId, @Nullable ResourceLocation dropItem, int dropCount) {
-        RULES.put(blockId, new Rule(Optional.ofNullable(dropItem), Math.max(1, dropCount)));
+        RULES.put(blockId, new Rule(Optional.ofNullable(dropItem), Math.max(1, dropCount), false));
+    }
+
+    /**
+     * 登记一条母岩规则：<b>不论是否精准采集，都只掉 {@code dropItem}</b>（数量固定 1、不吃时运），
+     * 绝不掉方块本体——与本模组自带的母岩一致。想取得母岩本体只能用智能钻头的精准采集模式。
+     *
+     * @param blockId  母岩方块 id
+     * @param dropItem 被玩家破坏时掉落的物品 id；null = 什么都不掉
+     */
+    public static void registerBudding(ResourceLocation blockId, @Nullable ResourceLocation dropItem) {
+        RULES.put(blockId, new Rule(Optional.ofNullable(dropItem), 1, true));
     }
 
     /** 事件入口（在 {@code Yunxian} 的构造器里挂到游戏事件总线上） */
@@ -75,8 +90,8 @@ public final class ScriptedBlockDrops {
     }
 
     /**
-     * 按规则算出掉落物：<b>精准采集 → 方块本体</b>；否则晶簇掉配置的物品（<b>受时运加成</b>）、
-     * 芽与母岩什么都不掉。
+     * 按规则算出掉落物：<b>芽与簇精准采集 → 方块本体</b>；否则晶簇掉配置的物品（<b>受时运加成</b>）、
+     * 芽什么都不掉；<b>母岩不管有没有精准采集，都只掉配置的物品</b>（默认什么都不掉）。
      *
      * @param random 计算时运加成的随机源；null = 不算加成（要"基准数量"的调用方用，见下面那个重载）
      * @return 掉落列表；返回 {@code null} 表示这个方块不归我们管
@@ -86,6 +101,11 @@ public final class ScriptedBlockDrops {
         Rule rule = RULES.get(BuiltInRegistries.BLOCK.getKey(state.getBlock()));
         if (rule == null) {
             return null;
+        }
+        if (rule.budding()) {
+            // 母岩：精准采集也不掉本体，只掉脚本指定的东西；数量固定、不吃时运
+            ItemStack configured = itemStack(rule.item().orElse(null), rule.count());
+            return configured.isEmpty() ? List.of() : List.of(configured);
         }
         if (hasSilkTouch(tool)) {
             return List.of(new ItemStack(state.getBlock()));

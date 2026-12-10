@@ -236,9 +236,9 @@ public final class CustomBudding {
             BuddingRegistration.declareBuddingBlock(buddingId);
         }
 
-        // 母岩：普通破坏/普通采集什么都不掉（与原版紫水晶母岩一致），精准采集才掉本体——
-        // 所以智能钻头的普通模式拿不到母岩，精准模式才拿得到（它读 c:budding_blocks 直接掉本体）
-        ScriptedBlockDrops.register(buddingId, null, 1);
+        // 母岩：玩家破坏时掉脚本指定的东西（缺省什么都不掉），精准采集也不会掉母岩本体——
+        // 与自带母岩一致；要拿母岩本体只能用智能钻头的精准采集模式（它读 c:budding_blocks 直接掉本体）
+        ScriptedBlockDrops.registerBudding(buddingId, itemId(options.buddingDrop));
 
         // 创造栏：整族五个物品一起登记（延后到标签页构建时注入）
         registerTabEntries(options, buddingId, stages[0], stages[1], stages[2], stages[3]);
@@ -316,6 +316,12 @@ public final class CustomBudding {
             }
             ResourceLocation clusterId = stageId(blockId, "cluster");
             ScriptedBlockDrops.register(clusterId, itemId(options.dropItem), dropCount(options));
+        }
+        // 母岩的掉落：玩家破坏时掉指定的东西（缺省什么都不掉），精准采集也不会掉母岩本体，
+        // 与自带母岩一致。同样地，.buddingDrop('none') 是"显式改成什么都不掉"，
+        // 区别于"没写这一项"（null，保持现登记的状态）
+        if (options.buddingDrop != null) {
+            ScriptedBlockDrops.registerBudding(blockId, itemId(options.buddingDrop));
         }
         // 开采等级：挂在方块 id 上的运行时判定（见 ScriptedMiningLevels），母岩与四个阶段各一份
         if (options.buddingLevel != null || options.stageLevel != null) {
@@ -1048,6 +1054,14 @@ public final class CustomBudding {
         public @Nullable String dropItem = null;
         /** {@link #dropItem} 的掉落数量（小于 1 按 1 处理）；时运的加成会加在它上面。null = 未指定 */
         public @Nullable Integer dropCount = null;
+        /**
+         * 母岩被<b>玩家</b>破坏时掉落的物品 id；null = 什么都不掉（与自带母岩一致：
+         * 精准采集也不会掉母岩本体，母岩本体只能用智能钻头的精准采集模式取得）。
+         * 数量固定 1、<b>不受时运影响</b>；智能钻头的精准模式直接掉母岩本体，不走这一项。
+         * <p>
+         * 晶簇的掉落物是另一项，见 {@link #dropItem}。
+         */
+        public @Nullable String buddingDrop = null;
         /** 四个阶段的贴图，顺序：小芽 → 中芽 → 大芽 → 晶簇 */
         public String[] stageTextures = DEFAULT_STAGE_TEXTURES.clone();
         /** 脚本写的侵染规则（{@code .transform(输入, 产物)} 按调用顺序累积） */
@@ -1200,6 +1214,15 @@ public final class CustomBudding {
 
         public Options dropCount(int dropCount) {
             this.dropCount = dropCount;
+            return this;
+        }
+
+        /**
+         * 母岩被玩家破坏时掉什么；缺省 null = 什么都不掉（精准采集也不会掉母岩本体）。
+         * 数量固定 1、不受时运影响；写 {@code 'none'} 表示显式改成什么都不掉（{@code modify} 已有母岩时用得上）。
+         */
+        public Options buddingDrop(@Nullable String buddingDrop) {
+            this.buddingDrop = buddingDrop;
             return this;
         }
 

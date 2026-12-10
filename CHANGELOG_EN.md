@@ -12,6 +12,16 @@ section at the top.
 
 ---
 
+## 1.0.16-beta.3 · 2026-12-10
+
+### Added
+
+- KubeJS `CustomBudding` gained a `buddingDrop(item)` option: the budding block drops the named item when a player breaks it, always 1 and without Fortune; it works in both `create` and `modify`, and omitting it means nothing drops.
+
+### Fixed
+
+- A script-registered budding block dropped itself when mined with Silk Touch, which effectively made the block copyable without limit; Silk Touch now drops only what `buddingDrop` names (nothing by default), matching this mod's own budding blocks — the Smart Drill's Silk Touch mode remains the only way to obtain one. When `modify` sets `buddingDrop` on a built-in budding block, that block's original "one tier below" loot table no longer applies.
+
 ## 1.0.16-beta.2 · 2026-12-08
 
 ### Fixed

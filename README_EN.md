@@ -283,10 +283,11 @@ Verify with **Engineer's Goggles**: looking at your block lists the options in f
 
 Fill it with a pipe or by right-clicking with a bucket (a bucket fills it exactly when empty): **when the tank cannot pay the cost, nothing grows** (no slowdown). The Goggles show the level and the cost per growth, a comparator reads the level, and a bucket that cannot be used is swallowed instead of spilling next to the block (sneak-right-click to pour it out as usual).
 
-**Step 5 — make it drop something.** `dropItem` controls what the cluster drops on a normal break (omit it and it drops nothing; Silk Touch always drops the cluster itself):
+**Step 5 — make it drop something.** `dropItem` controls what the cluster drops on a normal break (omit it and it drops nothing; Silk Touch always drops the cluster itself). `buddingDrop` controls what the budding block itself drops when a player breaks it — omit it and that is nothing too: Silk Touch does not drop the block either, matching this mod's own budding blocks, whose only source is the Smart Drill's Silk Touch mode:
 
 ```js
     .dropItem('mypack:my_shard', 2)             // 2 items, Fortune applies
+    .buddingDrop('mypack:my_block')             // 1 item, fixed amount, no Fortune
     .buddingLevel('stone').stageLevel('iron')   // stone pickaxe for the block, iron for buds/cluster
 ```
 
@@ -434,7 +435,8 @@ Chained methods share their names with the fields; the two forms are equivalent 
 | `displayName(s)` | string | Budding block display name; automatic if omitted |
 | `stageDisplayNames(...)` | four strings, `null` allowed | Display names of the four stages, order: small → medium → large → cluster |
 | `dropItem(id)` / `dropItem(id, n)` | item id, optional count (1) | What the cluster drops on a normal break |
-| `dropCount(n)` | integer (1) | Drop count; anything below 1 is treated as 1 |
+| `dropCount(n)` | integer (1) | Cluster drop count; anything below 1 is treated as 1 |
+| `buddingDrop(id)` | item id (omitted = nothing) | What the budding block drops when a player breaks it: always 1 item, Fortune does not apply; Silk Touch does not drop the block itself (only the Smart Drill's Silk Touch mode collects it) |
 | `buddingTexture(s)` | texture path | Budding block texture (defaults to vanilla Budding Amethyst) |
 | `stageTextures(...)` | four texture paths | The four stage textures, same order |
 | `buddingSound(s)` / `stageSound(s)` | vanilla sound name (`amethyst`) | Break sound; an unknown name throws immediately and lists every valid name |
@@ -487,7 +489,7 @@ The tank does not travel with the block: breaking it (Silk Touch included) disca
 
 ### Drops, Tools and Mining Tiers
 
-- **Drops**: buds drop themselves only under Silk Touch, whatever breaks them. Clusters drop what `dropItem(item, count)` names on a normal break and the cluster itself under Silk Touch; with no `dropItem` a normal break drops nothing. The count benefits from Fortune, adding 0–level per level, matching this mod's own cluster loot tables.
+- **Drops**: buds drop themselves only under Silk Touch, whatever breaks them. Clusters drop what `dropItem(item, count)` names on a normal break and the cluster itself under Silk Touch; with no `dropItem` a normal break drops nothing. The count benefits from Fortune, adding 0–level per level, matching this mod's own cluster loot tables. The **budding block** itself, when a player breaks it, drops only what `buddingDrop(item)` names (nothing if omitted), and Silk Touch does not drop the block either — the Smart Drill's Silk Touch mode is the only way to obtain a budding block.
 - **Mining tool** decides *what mines fastest*. The bare names `pickaxe` / `axe` / `shovel` / `hoe` are the complete set of vanilla mining tags (`#minecraft:mineable/*`); any other bare name throws immediately, which prevents registering a tag nobody reads. You may also write a full block tag id (containing `:`, such as `'mymod:mineable/wrench'`). Writing `null` attaches no tag at all, making bare hands the fastest. Use `tool(...)` to give all five blocks the same tool.
 - **Mining tier** decides *what may collect the drop*. A bare name resolves to a vanilla tier tag, `#minecraft:needs_<name>_tool`: `'stone'` / `'iron'` / `'diamond'`. A full tag id also works (e.g. `'neoforge:needs_netherite_tool'`). Omitting it, or writing `'none'`, means no tier.
 
@@ -516,6 +518,7 @@ The id is the **block id** (`..._budding`); the trailing `_budding` may be omitt
 | Chance, light bounds, water requirement, growth dimension / biomes, outside-turf chance | The regular growth parameters |
 | `needfluid(...)` | Give **any** budding block a fluid cost, change it, or drop it — the tank is generic (`FluidTankBuddingBlockEntity`), and Ancient Debris' lava runs on it too |
 | `dropItem(...)` / `dropCount(...)` | Changes the cluster's drops; it takes over for built-in families too (their loot table no longer applies). `.dropItem('none')` = drop nothing. Writing `.dropCount(...)` alone throws — overriding drops replaces the loot table wholesale, so name the item too. JEI's budding page (the slot in the corner) and pressing R on the product follow the override |
+| `buddingDrop(...)` | Changes what the budding block drops when a player breaks it (always 1, no Fortune). It takes over for built-in families too: their "one tier below" loot table no longer applies, and omitting the item (or `.buddingDrop('none')`) means nothing drops. The Smart Drill's Silk Touch mode still drops the block itself |
 | `buddingLevel(...)` / `stageLevel(...)` | Mining tier, enforced at runtime: vanilla's three tiers only (`stone` / `iron` / `diamond`), and only the "do you get drops" step — the block tags themselves are unchanged |
 | `transform(input, output, n[, r])` | Appends infection rules (call it repeatedly, each with its own n and r); the block's own rules are never displaced. To stop one budding block, list the others in the config; to stop everything, use the master switch |
 
