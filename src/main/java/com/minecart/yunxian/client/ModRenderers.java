@@ -128,8 +128,9 @@ public class ModRenderers {
         registerPartial(event, MechanicalAcceleratorRenderer.SHAFT);
         registerPartial(event, MechanicalCleanerRenderer.SHAFT);
         registerPartial(event, MechanicalCleanerRenderer.PROPELLER);
-        // 共振链接站盖在打包机 y=4 指示面板上的那层覆盖模型
+        // 共振链接站：盖在打包机 y=4 指示面板上的覆盖层 + 拆包脉冲时发亮的红色长方体
         registerPartial(event, ResonanceLinkRenderer.PACKAGER_PANEL);
+        registerPartial(event, ResonanceLinkRenderer.BULB_GLOW);
 
         // Create 的护目镜彩蛋（蛙港 / 动力臂 / 烈焰人燃烧室）戴上我们的夜视仪时用的模型。同样必须赶在
         // 本次烘焙前引用，否则 PartialModel 的 bakedModel 一直是 null（同上面那几个 partial）

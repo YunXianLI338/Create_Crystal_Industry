@@ -16,7 +16,7 @@ section at the top.
 
 ### Added
 
-- New block, the Resonance Link Station: it attaches to a Packager much like Create's Stock Link. While attached, the Packager's `linked` indicator lights up, and the station flashes (glow, sound and WiFi particles) whenever the Packager unpacks a package. Right-clicking it with a Resonance Filter joins it to a resonance network, after which it feeds that network's filter rules alongside the Resonance Table.
+- New block, the Resonance Link Station: it attaches to a Packager much like Create's Stock Link. While attached, the Packager's `linked` indicator lights up, and the station flashes (glow, sound and WiFi particles) whenever the Packager unpacks a package — the glow coats the red cuboid at the model's centre, and the particles rise from slightly above the block centre. Right-clicking it with a Resonance Filter joins it to a resonance network, after which it feeds that network's filter rules alongside the Resonance Table.
 
 ## 1.0.16-beta.3 · 2026-12-10
 

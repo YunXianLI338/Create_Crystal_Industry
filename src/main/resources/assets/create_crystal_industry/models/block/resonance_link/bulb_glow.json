@@ -1,0 +1,22 @@
+{
+  "parent": "block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "create_crystal_industry:block/resonance_link/link_details",
+    "1": "create_crystal_industry:block/resonance_link/link_details"
+  },
+  "elements": [
+    {
+      "from": [3.65, 3.65, 3.65],
+      "to": [12.35, 7.35, 12.35],
+      "faces": {
+        "north": { "uv": [7, 4.5, 11, 6], "texture": "#1" },
+        "east": { "uv": [7, 4.5, 11, 6], "texture": "#1" },
+        "south": { "uv": [7, 4.5, 11, 6], "texture": "#1" },
+        "west": { "uv": [7, 4.5, 11, 6], "texture": "#1" },
+        "up": { "uv": [7, 0.5, 11, 4.5], "texture": "#1" },
+        "down": { "uv": [7, 4.5, 11, 6], "texture": "#1" }
+      }
+    }
+  ]
+}

@@ -54,6 +54,9 @@ public class ResonanceLinkBlockEntity extends LinkWithBulbBlockEntity implements
     public LogisticallyLinkedBehaviour behaviour;
     public UUID placedBy;
 
+    /** 拆包粒子相对方块中心的竖直偏移（格子单位），0.5 就是方块正中。 */
+    public static final double PARTICLE_UP_OFFSET = 0.2;
+
     /**
      * 拆包时记下来的白名单。每一条都会被网络侧的三个消费方当成一条过滤规则
      * （见 {@link ResonanceNetworkMember#getNetworkFilterContents()}）。
@@ -124,27 +127,17 @@ public class ResonanceLinkBlockEntity extends LinkWithBulbBlockEntity implements
         sendData();
     }
 
-    /** 照抄 {@code PackagerLinkBlockEntity#playEffect}：音效 + 一团 WiFi 粒子。 */
+    /** 照抄 {@code PackagerLinkBlockEntity#playEffect} 的音效，粒子挪到方块中心偏上的位置。 */
     public void playEffect() {
         if (getLevel() == null)
             return;
         AllSoundEvents.STOCK_LINK.playAt(getLevel(), worldPosition, 0.75f, 1.25f, false);
-        Vec3 vec3 = Vec3.atCenterOf(worldPosition);
 
-        BlockState state = getBlockState();
-        float f = 1;
-
-        AttachFace face = state.getOptionalValue(ResonanceLinkBlock.FACE)
+        // 粒子从方块中心偏上冒出来。原来照抄的是「贴着贴附面再往外偏 1/8 格」，
+        // 视觉上会跑到方块边缘外；现在只保留竖直方向的上浮，水平方向回到方块中心。
+        Vec3 vec3 = Vec3.atCenterOf(worldPosition).add(0, PARTICLE_UP_OFFSET, 0);
+        AttachFace face = getBlockState().getOptionalValue(ResonanceLinkBlock.FACE)
                 .orElse(AttachFace.FLOOR);
-        if (face != AttachFace.FLOOR)
-            f = -1;
-        if (face == AttachFace.WALL)
-            vec3 = vec3.add(0, 0.25, 0);
-
-        vec3 = vec3.add(Vec3.atLowerCornerOf(state.getOptionalValue(ResonanceLinkBlock.FACING)
-                        .orElse(Direction.SOUTH)
-                        .getNormal())
-                .scale(f * 0.125));
 
         pulse();
         getLevel().addParticle(new WiFiParticle.Data(), vec3.x, vec3.y, vec3.z,
