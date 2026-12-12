@@ -1,7 +1,7 @@
 package com.minecart.yunxian.client;
 
 import com.minecart.yunxian.item.ResonanceFilterItem;
-import com.minecart.yunxian.item.ResonanceTableItem;
+import com.minecart.yunxian.item.ResonanceNetworkBlockItem;
 import com.minecart.yunxian.registry.ModDataComponents;
 import com.simibubi.create.content.logistics.packagerLink.LogisticallyLinkedBehaviour;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
@@ -23,7 +23,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import java.util.UUID;
 
 /**
- * 手持「已接入网络」的共振过滤器或共振台时，把<b>同一个网络里的东西</b>全部用线框描出来：
+ * 手持「已接入网络」的共振过滤器、共振台或共振链接站时，把<b>同一个网络里的东西</b>全部用线框描出来：
  * <ul>
  *   <li>网络里的每一张共振台；</li>
  *   <li>过滤槽里插着本网络共振过滤器的每一个元件（漏斗 / 溜槽 / 工作盆……）。</li>
@@ -120,11 +120,14 @@ public final class ResonanceNetworkOutlineRenderer {
     }
 
     /**
-     * 手持的若是「已接入网络」的共振过滤器或共振台，返回它的网络 id，否则 null。
+     * 手持的若是「已接入网络」的共振过滤器、共振台或共振链接站，返回它的网络 id，否则 null。
      * 没接入网络的物品什么都不描 —— 它本来就不属于任何网络。
+     * <p>
+     * 共振台与共振链接站共用 {@link ResonanceNetworkBlockItem} 的调频逻辑（{@code RESONANCE_NETWORK}
+     * 数据组件），所以这里按基类判一次就够，新加同类物品不必再改。
      */
     private static UUID networkOfHeld(ItemStack held) {
-        if (!(held.getItem() instanceof ResonanceFilterItem) && !(held.getItem() instanceof ResonanceTableItem))
+        if (!(held.getItem() instanceof ResonanceFilterItem) && !(held.getItem() instanceof ResonanceNetworkBlockItem))
             return null;
         return held.get(ModDataComponents.RESONANCE_NETWORK.get());
     }
