@@ -24,15 +24,15 @@ import java.util.Optional;
 public class EchoSpyglassFilterScreen extends AbstractSimiContainerScreen<EchoSpyglassFilterMenu> {
 
     // 纹理引用
-    private static final ResourceLocation TEXTURE =
-            ResourceLocation.fromNamespaceAndPath(Yunxian.MODID, "textures/gui/echo_spyglass_filter.png");
+    private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(Yunxian.MODID,
+            "textures/gui/container/echo_spyglass_filter.png");
 
-    private static final ResourceLocation CREATE_INVENTORY_TEXTURE =
-            ResourceLocation.fromNamespaceAndPath("create", "textures/gui/player_inventory.png");
+    private static final ResourceLocation CREATE_INVENTORY_TEXTURE = ResourceLocation.fromNamespaceAndPath("create",
+            "textures/gui/player_inventory.png");
 
     // ========== 平面贴图参数 ==========
-    private static final ResourceLocation ECHO_OUTLINE_TEXTURE =
-            ResourceLocation.fromNamespaceAndPath(Yunxian.MODID, "textures/item/echo_spyglass.png");
+    private static final ResourceLocation ECHO_OUTLINE_TEXTURE = ResourceLocation.fromNamespaceAndPath(Yunxian.MODID,
+            "textures/item/echo_spyglass.png");
     // 贴图渲染的目标宽度（像素），高度按原图宽高比自动缩放
     private static final int TEXTURE_SIZE = 50;
     // 贴图中心点相对 GUI 左上角的位置（像素）
@@ -91,8 +91,7 @@ public class EchoSpyglassFilterScreen extends AbstractSimiContainerScreen<EchoSp
         IconButton confirmButton = new IconButton(
                 this.leftPos + BUTTON_X,
                 this.topPos + BUTTON_Y,
-                AllIcons.I_CONFIRM
-        );
+                AllIcons.I_CONFIRM);
         confirmButton.withCallback(this::onClose);
         this.addRenderableWidget(confirmButton);
     }
@@ -166,7 +165,7 @@ public class EchoSpyglassFilterScreen extends AbstractSimiContainerScreen<EchoSp
         Optional<Resource> opt = mc.getResourceManager().getResource(ECHO_OUTLINE_TEXTURE);
         if (opt.isPresent()) {
             try (InputStream in = opt.get().open();
-                 NativeImage img = NativeImage.read(in)) {
+                    NativeImage img = NativeImage.read(in)) {
                 this.texWidth = img.getWidth();
                 this.texHeight = img.getHeight();
                 return;
@@ -183,6 +182,7 @@ public class EchoSpyglassFilterScreen extends AbstractSimiContainerScreen<EchoSp
         // 绘制标题
         graphics.drawString(this.font, this.title, this.titleLabelX, this.titleLabelY, 0x404040, false);
         // 绘制物品栏标签
-        graphics.drawString(this.font, this.playerInventoryTitle, this.inventoryLabelX, this.inventoryLabelY, 0x404040, false);
+        graphics.drawString(this.font, this.playerInventoryTitle, this.inventoryLabelX, this.inventoryLabelY, 0x404040,
+                false);
     }
 }
