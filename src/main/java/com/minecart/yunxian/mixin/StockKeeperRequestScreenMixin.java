@@ -11,12 +11,10 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import com.simibubi.create.content.logistics.BigItemStack;
 import com.simibubi.create.content.logistics.stockTicker.CraftableBigItemStack;
 import com.simibubi.create.content.logistics.stockTicker.PackageOrder;
-import com.simibubi.create.content.logistics.stockTicker.PackageOrderRequestPacket;
 import com.simibubi.create.content.logistics.stockTicker.PackageOrderWithCrafts;
 import com.simibubi.create.content.logistics.stockTicker.PackageOrderWithCrafts.CraftingEntry;
 import com.simibubi.create.content.logistics.stockTicker.StockKeeperRequestScreen;
 
-import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 
@@ -27,14 +25,21 @@ import net.minecraft.world.item.crafting.CraftingRecipe;
  * 为什么必须在这里做：Create 的 {@code StockKeeperRequestScreen#sendIt} 只会为
  * {@code CraftingRecipe} 构造 9 格网格写进 {@link PackageOrderWithCrafts}，其余配方被直接
  * {@code continue} 掉 —— 于是包裹里只剩原料（橡木原木），产物（木炭）在链路上彻底丢失。
- * 这里在发单前补一条 <b>{@code count = 0} 的 {@link CraftingEntry}</b> 作为「产物提示」：
+ * <p>
+ * 实现方式：在 {@code sendIt} 构造订单上下文的<b>那一刻</b>（{@code new PackageOrderWithCrafts(...)}）
+ * 就把产物提示塞进 craftList，而不是事后替换 {@code PackageOrderRequestPacket}。原因是：
  * <ul>
- *   <li>{@code pattern} 放产物本身（一种一个），{@code count} 用 {@code 0} 与真实网格区分；
- *   <li>接收端（{@code ResonanceLinkBlockEntity#resolvePackageContents}）看到
- *       {@code count <= 0} 就把它当产物，而不是拿去反推配方。
+ *   <li>订单对象在构造后就不再变（记录类持有的是传进去的那个列表），事后改 craftList 不会回写；</li>
+ *   <li>整合包里装了 Deployer 时，真正发包的是它自己的 {@code GenericOrderRequestPacket}，
+ *       它直接转发 {@code sendIt} 里的订单局部变量、根本不看 Create 的包 —— 只改包等于白改。</li>
  * </ul>
- * 副作用（已知且接受）：这类订单的 {@code orderedCrafts} 会因为多出来的提示条目而不再是
- * 「恰好一条」，Create 的机械合成器会按普通包裹处理（它本来也处理不了熔炉订单）。
+ * 提示条目的标记是 <b>{@code count = 0}</b>（真实网格的合成次数恒 ≥ 1），{@code pattern} 里放产物本身；
+ * 接收端（{@code ResonanceLinkBlockEntity#resolvePackageContents}）见到 {@code count <= 0}
+ * 就把它当产物，而不是拿去反推配方。
+ * <p>
+ * 已知副作用：一条熔炉订单的 craftList 会变成「仅一条提示」，于是 Create 的
+ * {@code CrafterUnpackingHandler} 会把它当成合成网格 —— 但熔炉订单本来就不该进机械合成器，
+ * 这里不额外处理。
  */
 @Mixin(StockKeeperRequestScreen.class)
 public abstract class StockKeeperRequestScreenMixin {
@@ -43,28 +48,14 @@ public abstract class StockKeeperRequestScreenMixin {
     public List<CraftableBigItemStack> recipesToOrder;
 
     /**
-     * 拦截 {@code sendIt} 里新建的订单包，替换成「补了产物提示」的订单。
-     * <p>
-     * {@code encodeRequester == true} 是「写进红石请求器」的分支，不是真发单，原样放行。
+     * 拦截 {@code sendIt} 里订单上下文的构造，把产物提示并进 craftList。
      */
     @Redirect(
             method = "sendIt",
             at = @At(value = "NEW",
-                    target = "com/simibubi/create/content/logistics/stockTicker/PackageOrderRequestPacket"))
-    private PackageOrderRequestPacket yunxian$attachRecipeHints(BlockPos pos, PackageOrderWithCrafts order,
-            String address, boolean encodeRequester) {
-        if (encodeRequester)
-            return new PackageOrderRequestPacket(pos, order, address, encodeRequester);
-
-        StringBuilder types = new StringBuilder();
-        for (CraftableBigItemStack craftable : recipesToOrder)
-            types.append(craftable.recipe != null ? craftable.recipe.getClass().getSimpleName() : "null").append(' ');
-        org.slf4j.LoggerFactory.getLogger("create_crystal_industry")
-                .info("[resonance-link] 客户端发单：recipesToOrder={} [{}] 原 craftList={}",
-                        recipesToOrder.size(), types.toString().trim(), order.orderedCrafts().size());
-
-        List<CraftingEntry> crafts = new ArrayList<>(order.orderedCrafts());
-        boolean added = false;
+                    target = "com/simibubi/create/content/logistics/stockTicker/PackageOrderWithCrafts"))
+    private PackageOrderWithCrafts yunxian$attachRecipeHints(PackageOrder orderedStacks, List<CraftingEntry> craftList) {
+        List<CraftingEntry> crafts = new ArrayList<>(craftList);
         for (CraftableBigItemStack craftable : recipesToOrder) {
             // 合成类配方自带上一步写好的 9 格网格，不需要提示
             if (craftable.recipe == null || craftable.recipe instanceof CraftingRecipe)
@@ -75,16 +66,8 @@ public abstract class StockKeeperRequestScreenMixin {
             // count = 0 是「产物提示」的标记：真实网格的 craft 次数恒 ≥ 1
             crafts.add(new CraftingEntry(
                     new PackageOrder(List.of(new BigItemStack(product.copyWithCount(1), 1))), 0));
-            added = true;
         }
 
-        if (!added)
-            return new PackageOrderRequestPacket(pos, order, address, encodeRequester);
-        org.slf4j.LoggerFactory.getLogger("create_crystal_industry")
-                .info("[resonance-link] 客户端加产物提示：recipesToOrder={} craftList {} -> {}（原料条目 {}）",
-                        recipesToOrder.size(), order.orderedCrafts().size(), crafts.size(),
-                        order.orderedStacks().stacks().size());
-        return new PackageOrderRequestPacket(pos, new PackageOrderWithCrafts(order.orderedStacks(), crafts), address,
-                encodeRequester);
+        return new PackageOrderWithCrafts(orderedStacks, crafts);
     }
 }

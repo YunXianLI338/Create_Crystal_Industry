@@ -163,27 +163,6 @@ public class ResonanceLinkBlockEntity extends LinkWithBulbBlockEntity implements
         for (ItemStack stack : resolvePackageContents(box))
             addToWhitelist(stack);
 
-        // 临时诊断：确认包裹到底带了什么、我们解析出了什么
-        PackageOrderWithCrafts dbgOrder = PackageItem.getOrderContext(box);
-        StringBuilder dbg = new StringBuilder();
-        if (dbgOrder != null)
-            for (CraftingEntry entry : dbgOrder.orderedCrafts())
-                dbg.append(entry.count()).append(':').append(entry.pattern()
-                        .stacks()
-                        .stream()
-                        .map(s -> s.stack.getHoverName()
-                                .getString() + "x" + s.count)
-                        .toList())
-                        .append(' ');
-        org.slf4j.LoggerFactory.getLogger("create_crystal_industry")
-                .info("[resonance-link] 拆包：orderData={} orderId={} context空={} crafts=[{}] 白名单={}",
-                        isNetworkPackage(box), PackageItem.getOrderId(box), dbgOrder == null, dbg.toString()
-                                .trim(),
-                        whitelist.stream()
-                                .map(s -> s.getHoverName()
-                                        .getString())
-                                .toList());
-
         setChanged();
         sendData();
         flash();
