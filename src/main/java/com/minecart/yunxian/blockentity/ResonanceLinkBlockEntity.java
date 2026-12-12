@@ -9,13 +9,18 @@ import org.jetbrains.annotations.Nullable;
 import com.minecart.yunxian.block.ResonanceLinkBlock;
 import com.minecart.yunxian.registry.ModBlockEntities;
 import com.minecart.yunxian.resonance.ResonanceNetworkMember;
+import com.simibubi.create.AllRecipeTypes;
 import com.simibubi.create.AllSoundEvents;
+import com.simibubi.create.content.kinetics.crafter.RecipeGridHandler;
+import com.simibubi.create.content.logistics.box.PackageItem;
 import com.simibubi.create.content.logistics.packager.PackagerBlockEntity;
 import com.simibubi.create.content.logistics.packager.repackager.RepackagerBlockEntity;
 import com.simibubi.create.content.logistics.packagerLink.WiFiParticle;
+import com.simibubi.create.content.logistics.stockTicker.PackageOrderWithCrafts;
 import com.simibubi.create.content.redstone.displayLink.LinkWithBulbBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import com.simibubi.create.content.logistics.packagerLink.LogisticallyLinkedBehaviour;
+import com.simibubi.create.infrastructure.config.AllConfigs;
 
 import net.createmod.catnip.math.AngleHelper;
 import net.createmod.catnip.math.VecHelper;
@@ -27,9 +32,13 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.items.ItemStackHandler;
 
 /**
  * 共振链接站的方块实体：一枚挂在打包机上的「共振网络接入点」。
@@ -56,6 +65,12 @@ public class ResonanceLinkBlockEntity extends LinkWithBulbBlockEntity implements
 
     /** 拆包粒子相对方块中心的竖直偏移（格子单位），0.5 就是方块正中。 */
     public static final double PARTICLE_UP_OFFSET = 0.2;
+
+    /** 合成网格固定 3×3。 */
+    private static final int CRAFTING_GRID_SIZE = 9;
+
+    /** 白名单条目上限，防跨维度刷数量。 */
+    private static final int MAX_WHITELIST_ENTRIES = 64;
 
     /**
      * 拆包时记下来的白名单。每一条都会被网络侧的三个消费方当成一条过滤规则
@@ -106,19 +121,96 @@ public class ResonanceLinkBlockEntity extends LinkWithBulbBlockEntity implements
     /**
      * 打包机拆开一个包裹时被调用（服务端）。
      * <p>
-     * <b>白名单的写入逻辑还空着</b>：包裹「指定了哪些物品」这一信息怎么携带还没定
-     * （见任务清单「包裹携带信息先放着」）。等那套定了之后，在这里把「本包裹指定的物品」
-     * 追加进 {@link #whitelist}（去重、限长都在这做），然后 {@code setChanged(); sendData();}
-     * 让网络侧立刻看到新规则。
-     * <p>
-     * 闪烁是已经生效的部分：不管白名单怎么写，都先闪一下（这就是仓储链接站在拆包时的表现）。
+     * 白名单的来源按 Create 的 {@code PackageOrderWithCrafts} 语义决定：
+     * <ul>
+     *   <li>包裹是「网络订单」且恰好只含一条配方（{@code hasCraftingInformation}）时，
+     *       用配方网格反推出<b>将要合成的最终产物</b>——和机械动力的机械合成器一样，
+     *       包裹里本身没有产物，产物是现场按网格匹配 {@code RecipeType.CRAFTING} 得到的；</li>
+     *   <li>拿不到配方（普通包裹、手动打包、多配方订单、碎片包裹）时，退回「包裹内容物」。</li>
+     * </ul>
+     * 闪烁不管哪种情况都先做（这就是仓储链接站在拆包时的表现）。
      */
-    public void onPackageContents(List<ItemStack> items) {
-        // TODO: 包裹携带信息的格式确定后，在这里把 items 里「被指定」的那部分写进 whitelist
-        //  for (ItemStack stack : items) { ... }
-        //  setChanged();
-        //  sendData();
+    public void onPackageContents(ItemStack box) {
+        if (getLevel() == null || getLevel().isClientSide)
+            return;
+
+        boolean changed = false;
+        for (ItemStack stack : resolvePackageContents(box))
+            if (addToWhitelist(stack))
+                changed = true;
+
+        if (changed) {
+            setChanged();
+            sendData();
+        }
         flash();
+    }
+
+    /** 包裹要被记进白名单的物品；空列表表示这个包裹不该改动白名单。 */
+    private List<ItemStack> resolvePackageContents(ItemStack box) {
+        PackageOrderWithCrafts order = PackageItem.getOrderContext(box);
+        if (PackageOrderWithCrafts.hasCraftingInformation(order)) {
+            ItemStack product = resolveCraftingResult(order);
+            // 网格对不上（碎片包裹、配方被数据包改过）时不猜产物，也不退回原料
+            return product.isEmpty() ? List.of() : List.of(product);
+        }
+        return packagedStacks(box);
+    }
+
+    /**
+     * 照抄 {@code RecipeGridHandler#tryToApplyRecipe}：先按服务器配置尝试普通合成配方，
+     * 失败再试机械动力的 {@code mechanical_crafting} 配方。这样解析结果与机械合成器一致。
+     */
+    private ItemStack resolveCraftingResult(PackageOrderWithCrafts order) {
+        List<com.simibubi.create.content.logistics.BigItemStack> pattern = order.getCraftingInformation();
+        if (pattern.isEmpty() || pattern.size() > CRAFTING_GRID_SIZE)
+            return ItemStack.EMPTY;
+
+        List<ItemStack> grid = new ArrayList<>(CRAFTING_GRID_SIZE);
+        for (int i = 0; i < CRAFTING_GRID_SIZE; i++) {
+            ItemStack stack = i < pattern.size() ? pattern.get(i).stack : ItemStack.EMPTY;
+            grid.add(stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1));
+        }
+
+        CraftingInput input = CraftingInput.of(3, 3, grid);
+        Level level = getLevel();
+        ItemStack result = ItemStack.EMPTY;
+
+        if (AllConfigs.server().recipes.allowRegularCraftingInCrafter.get())
+            result = level.getRecipeManager()
+                    .getRecipeFor(RecipeType.CRAFTING, input, level)
+                    .filter(recipe -> RecipeGridHandler.isRecipeAllowed(recipe, input))
+                    .map(recipe -> recipe.value().assemble(input, level.registryAccess()))
+                    .orElse(ItemStack.EMPTY);
+        if (result.isEmpty())
+            result = AllRecipeTypes.MECHANICAL_CRAFTING.find(input, level)
+                    .map(recipe -> recipe.value().assemble(input, level.registryAccess()))
+                    .orElse(ItemStack.EMPTY);
+        return result;
+    }
+
+    /** 普通包裹：把内容物（非空槽位）原样交出来。 */
+    private static List<ItemStack> packagedStacks(ItemStack box) {
+        ItemStackHandler contents = PackageItem.getContents(box);
+        List<ItemStack> stacks = new ArrayList<>(contents.getSlots());
+        for (int i = 0; i < contents.getSlots(); i++) {
+            ItemStack stack = contents.getStackInSlot(i);
+            if (!stack.isEmpty())
+                stacks.add(stack.copy());
+        }
+        return stacks;
+    }
+
+    /** 去重、限长地记一条白名单；返回是否真的写入了新条目。 */
+    private boolean addToWhitelist(ItemStack stack) {
+        if (stack.isEmpty() || whitelist.size() >= MAX_WHITELIST_ENTRIES)
+            return false;
+        ItemStack entry = stack.copyWithCount(1);
+        for (ItemStack existing : whitelist)
+            if (ItemStack.isSameItemSameComponents(existing, entry))
+                return false;
+        whitelist.add(entry);
+        return true;
     }
 
     /** 闪一下：辉光脉冲 + 声音 + 粒子（客户端在读到 "Pulse" 时执行 {@link #playEffect()}）。 */

@@ -1,11 +1,7 @@
 package com.minecart.yunxian.mixin;
 
-import java.util.List;
-
 import com.minecart.yunxian.block.ResonanceLinkBlock;
 import com.minecart.yunxian.blockentity.ResonanceLinkBlockEntity;
-import com.simibubi.create.content.logistics.box.PackageItem;
-import com.simibubi.create.foundation.item.ItemHelper;
 import com.simibubi.create.content.logistics.packager.PackagerBlockEntity;
 
 import net.minecraft.core.BlockPos;
@@ -25,6 +21,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * <p>
  * 这里只负责「通知」，闪烁与白名单都在 {@link ResonanceLinkBlockEntity#onPackageContents}
  * 里做：服务端把 "Pulse" 写进 update tag，客户端读到后播辉光/音效/粒子。
+ * 包裹本体（{@code box}）原样递过去，链接站自己读 {@code PackageOrderWithCrafts}
+ * 决定要不要记「将要合成的最终产物」。
  */
 @Mixin(PackagerBlockEntity.class)
 public class PackagerBlockEntityUnwrapMixin {
@@ -46,8 +44,6 @@ public class PackagerBlockEntityUnwrapMixin {
         if (!(level.getBlockEntity(linkPos) instanceof ResonanceLinkBlockEntity link))
             return;
 
-        // 包裹里的东西还没决定怎么「指定」，先原样递过去，由链接站决定要不要记
-        List<ItemStack> items = ItemHelper.getNonEmptyStacks(PackageItem.getContents(box));
-        link.onPackageContents(items);
+        link.onPackageContents(box);
     }
 }
