@@ -17,6 +17,7 @@ import com.minecart.yunxian.block.SmartDrillBlock;
 import com.minecart.yunxian.block.SmartTemperatureChamberBlock;
 // import com.minecart.yunxian.item.CrystalBatteryItem; // 水晶电池尚未实装，整条链暂时注释
 import com.minecart.yunxian.item.FlammableSundaeItem;
+import com.minecart.yunxian.item.ResonanceLinkItem;
 import com.minecart.yunxian.item.ResonanceTableItem;
 import com.simibubi.create.content.decoration.palettes.ConnectedPillarBlock;
 import com.simibubi.create.content.decoration.palettes.LayeredBlock;
@@ -366,7 +367,8 @@ public final class ModBlocks {
             () -> new ResonanceLinkBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.WOOD)
                     .strength(1.5F)
-                    .sound(SoundType.WOOD)));
+                    .sound(SoundType.WOOD)),
+            ResonanceLinkItem::new);
 
     /**
      * 智能温控室：烧可燃冰沙，把正上方的工作盆顶到「无视热量条件」。
