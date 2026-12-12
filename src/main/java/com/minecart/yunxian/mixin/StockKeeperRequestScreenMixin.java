@@ -81,8 +81,9 @@ public abstract class StockKeeperRequestScreenMixin {
         if (!added)
             return new PackageOrderRequestPacket(pos, order, address, encodeRequester);
         org.slf4j.LoggerFactory.getLogger("create_crystal_industry")
-                .info("[resonance-link] 客户端加产物提示：recipesToOrder={} craftList {} -> {}",
-                        recipesToOrder.size(), order.orderedCrafts().size(), crafts.size());
+                .info("[resonance-link] 客户端加产物提示：recipesToOrder={} craftList {} -> {}（原料条目 {}）",
+                        recipesToOrder.size(), order.orderedCrafts().size(), crafts.size(),
+                        order.orderedStacks().stacks().size());
         return new PackageOrderRequestPacket(pos, new PackageOrderWithCrafts(order.orderedStacks(), crafts), address,
                 encodeRequester);
     }

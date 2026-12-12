@@ -18,13 +18,23 @@ public class PackageOrderRequestPacketMixin {
     @Shadow
     private com.simibubi.create.content.logistics.stockTicker.PackageOrderWithCrafts order;
 
+    @Shadow
+    private boolean encodeRequester;
+
     @Inject(method = "applySettings", at = @At("HEAD"))
     private void yunxian$logOrder(ServerPlayer player, com.simibubi.create.content.logistics.stockTicker.StockTickerBlockEntity be,
             CallbackInfo ci) {
         org.slf4j.LoggerFactory.getLogger("create_crystal_industry")
-                .info("[resonance-link] 服务端收到订单：stacks={} crafts={}", order.orderedStacks()
-                        .stacks()
-                        .size(), order.orderedCrafts()
-                        .size());
+                .info("[resonance-link] 服务端收到订单：encodeRequester={} stacks={} crafts={} 总条目={}", encodeRequester,
+                        order.orderedStacks()
+                                .stacks()
+                                .size(),
+                        order.orderedCrafts()
+                                .size(),
+                        order.orderedStacks()
+                                .stacks()
+                                .size()
+                                + order.orderedCrafts()
+                                        .size());
     }
 }

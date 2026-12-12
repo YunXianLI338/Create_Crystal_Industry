@@ -176,8 +176,10 @@ public class ResonanceLinkBlockEntity extends LinkWithBulbBlockEntity implements
                         .toList())
                         .append(' ');
         org.slf4j.LoggerFactory.getLogger("create_crystal_industry")
-                .info("[resonance-link] 拆包：orderData={} crafts=[{}] 白名单={}", isNetworkPackage(box),
-                        dbg.toString().trim(), whitelist.stream()
+                .info("[resonance-link] 拆包：orderData={} orderId={} context空={} crafts=[{}] 白名单={}",
+                        isNetworkPackage(box), PackageItem.getOrderId(box), dbgOrder == null, dbg.toString()
+                                .trim(),
+                        whitelist.stream()
                                 .map(s -> s.getHoverName()
                                         .getString())
                                 .toList());
