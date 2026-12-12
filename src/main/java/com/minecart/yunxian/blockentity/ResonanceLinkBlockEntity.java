@@ -9,14 +9,18 @@ import org.jetbrains.annotations.Nullable;
 import com.minecart.yunxian.block.ResonanceLinkBlock;
 import com.minecart.yunxian.registry.ModBlockEntities;
 import com.minecart.yunxian.resonance.ResonanceNetworkMember;
+import com.simibubi.create.AllDataComponents;
 import com.simibubi.create.AllRecipeTypes;
 import com.simibubi.create.AllSoundEvents;
 import com.simibubi.create.content.kinetics.crafter.RecipeGridHandler;
+import com.simibubi.create.content.logistics.BigItemStack;
 import com.simibubi.create.content.logistics.box.PackageItem;
 import com.simibubi.create.content.logistics.packager.PackagerBlockEntity;
 import com.simibubi.create.content.logistics.packager.repackager.RepackagerBlockEntity;
 import com.simibubi.create.content.logistics.packagerLink.WiFiParticle;
+import com.simibubi.create.content.logistics.stockTicker.PackageOrder;
 import com.simibubi.create.content.logistics.stockTicker.PackageOrderWithCrafts;
+import com.simibubi.create.content.logistics.stockTicker.PackageOrderWithCrafts.CraftingEntry;
 import com.simibubi.create.content.redstone.displayLink.LinkWithBulbBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import com.simibubi.create.content.logistics.packagerLink.LogisticallyLinkedBehaviour;
@@ -48,7 +52,8 @@ import net.neoforged.neoforge.items.ItemStackHandler;
  * <ul>
  *   <li>{@link LogisticallyLinkedBehaviour} 传 <b>false</b>：走的是我们自己的共振网络
  *       （和共振台同一套 UUID 注册表），完全不碰 {@code Create.LOGISTICS}；</li>
- *   <li>不参与库存/订货，而是有两个额外的职责 —— 拆包时把物品记进白名单、
+ *   <li>不参与库存/订货，而是有两个额外的职责 —— 拆开<b>网络订单包裹</b>时解读出「将要合成的
+ *       产物」并<b>整体重写</b>白名单（上一次的条目全删，普通包裹完全不动）、
  *       以及给所贴的打包机当「linked 指示灯」。后者由方块侧的
  *       {@code PackagerBlockEntity} 链接检查（见 {@code PackagerBlockEntityLinkMixin}）驱动。</li>
  * </ul>
@@ -130,39 +135,79 @@ public class ResonanceLinkBlockEntity extends LinkWithBulbBlockEntity implements
      * </ul>
      * 闪烁不管哪种情况都先做（这就是仓储链接站在拆包时的表现）。
      */
+    /**
+     * 打包机拆开一个包裹时被调用（服务端）。
+     * <p>
+     * 只有<b>带网络订单数据</b>的包裹才解读：玩家手搓/手动塞进去的普通包裹完全不动
+     * （白名单不变、也不闪），表现和没有链接站时一模一样。
+     * <p>
+     * 白名单<b>整体重写</b>：先清空上一次写进去的条目，再写入本次结果，
+     * 所以它永远只反映「最近一次解读的包裹」，不会只增不减。
+     * <p>
+     * 结果来源按优先级：
+     * <ol>
+     *   <li>包裹里的配方信息里，{@code count <= 0} 的条目是发货端塞进来的<b>产物提示</b>
+     *       （熔炉/烟熏/高炉/切石机这类非合成配方，客户端在发货时把产物写进订单，见
+     *       {@code StockKeeperRequestScreenMixin}）；</li>
+     *   <li>{@code count > 0} 的条目是合成网格，按网格反推产物（和机械合成器一致）；</li>
+     *   <li>没有配方信息时退回「包裹内容物」。</li>
+     * </ol>
+     */
     public void onPackageContents(ItemStack box) {
         if (getLevel() == null || getLevel().isClientSide)
             return;
+        if (!isNetworkPackage(box))
+            return;
 
-        boolean changed = false;
+        whitelist.clear();
         for (ItemStack stack : resolvePackageContents(box))
-            if (addToWhitelist(stack))
-                changed = true;
+            addToWhitelist(stack);
 
-        if (changed) {
-            setChanged();
-            sendData();
-        }
+        setChanged();
+        sendData();
         flash();
     }
 
-    /** 包裹要被记进白名单的物品；空列表表示这个包裹不该改动白名单。 */
+    /** 是否是我们该解读的「网络订单包裹」；玩家自己做的包裹没有订单数据。 */
+    private static boolean isNetworkPackage(ItemStack box) {
+        return box.has(AllDataComponents.PACKAGE_ORDER_DATA);
+    }
+
+    /** 包裹要被记进白名单的物品；空列表表示这次解读没有解析出任何产物。 */
     private List<ItemStack> resolvePackageContents(ItemStack box) {
         PackageOrderWithCrafts order = PackageItem.getOrderContext(box);
-        if (PackageOrderWithCrafts.hasCraftingInformation(order)) {
-            ItemStack product = resolveCraftingResult(order);
-            // 网格对不上（碎片包裹、配方被数据包改过）时不猜产物，也不退回原料
-            return product.isEmpty() ? List.of() : List.of(product);
+        if (order != null && !order.orderedCrafts()
+                .isEmpty()) {
+            List<ItemStack> products = new ArrayList<>();
+            for (CraftingEntry entry : order.orderedCrafts()) {
+                if (entry.count() <= 0) {
+                    // 发货端写进来的产物提示：一条就是「这次要做的东西」
+                    collectHintedProducts(entry.pattern(), products);
+                    continue;
+                }
+                ItemStack product = resolveCraftingResult(entry.pattern()
+                        .stacks());
+                if (!product.isEmpty())
+                    products.add(product);
+            }
+            // 有配方信息却一条都没解析出来（碎片包裹、配方被数据包改过）时不猜，也不退回原料
+            return products;
         }
         return packagedStacks(box);
+    }
+
+    /** 把一条产物提示里的物品按「一种一个」收进列表。 */
+    private static void collectHintedProducts(PackageOrder pattern, List<ItemStack> products) {
+        for (BigItemStack hinted : pattern.stacks())
+            if (!hinted.stack.isEmpty())
+                products.add(hinted.stack.copyWithCount(1));
     }
 
     /**
      * 照抄 {@code RecipeGridHandler#tryToApplyRecipe}：先按服务器配置尝试普通合成配方，
      * 失败再试机械动力的 {@code mechanical_crafting} 配方。这样解析结果与机械合成器一致。
      */
-    private ItemStack resolveCraftingResult(PackageOrderWithCrafts order) {
-        List<com.simibubi.create.content.logistics.BigItemStack> pattern = order.getCraftingInformation();
+    private ItemStack resolveCraftingResult(List<BigItemStack> pattern) {
         if (pattern.isEmpty() || pattern.size() > CRAFTING_GRID_SIZE)
             return ItemStack.EMPTY;
 
