@@ -18,7 +18,10 @@
         "FrogportBlockEntityMixin",
         "ArmBlockEntityMixin",
         "ArmBlockMixin",
-        "BlazeBurnerBlockMixin"
+        "BlazeBurnerBlockMixin",
+        "PackagerBlockEntityLinkMixin",
+        "PackagerBlockEntityUnwrapMixin",
+        "PackagerBlockUseItemOnMixin"
     ],
     "client": [
         "LevelChunkMixin",

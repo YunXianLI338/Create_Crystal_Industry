@@ -1,10 +1,9 @@
 package com.minecart.yunxian.item;
 
-import com.minecart.yunxian.block.ResonanceTableBlock;
-import com.minecart.yunxian.blockentity.ResonanceTableBlockEntity;
 import com.minecart.yunxian.menu.ResonanceFilterMenu;
 import com.minecart.yunxian.network.SetNetworkNamePayload;
 import com.minecart.yunxian.registry.ModDataComponents;
+import com.minecart.yunxian.resonance.ResonanceNetworkMember;
 import com.minecart.yunxian.resonance.ResonanceNetworkNames;
 import com.simibubi.create.content.logistics.filter.FilterItem;
 import com.simibubi.create.content.logistics.filter.FilterItemStack;
@@ -221,9 +220,8 @@ public class ResonanceFilterItem extends FilterItem {
 
         Level level = context.getLevel();
         BlockPos pos = context.getClickedPos();
-        if (!(level.getBlockState(pos).getBlock() instanceof ResonanceTableBlock))
-            return InteractionResult.PASS;
-        if (!(level.getBlockEntity(pos) instanceof ResonanceTableBlockEntity table))
+        // 只认「共振网络成员」接口：共振台与共振链接站都算接入点
+        if (!(level.getBlockEntity(pos) instanceof ResonanceNetworkMember member))
             return InteractionResult.PASS;
 
         if (level.isClientSide)
@@ -233,7 +231,7 @@ public class ResonanceFilterItem extends FilterItem {
         if (isTuned(stack))
             return InteractionResult.SUCCESS;
 
-        UUID joined = table.getNetwork();
+        UUID joined = member.getNetwork();
         stack.set(ModDataComponents.RESONANCE_NETWORK.get(), joined);
         // 名字副本立刻写上，之后由 inventoryTick 每秒对答案
         refreshNetworkName(stack, level.getServer());

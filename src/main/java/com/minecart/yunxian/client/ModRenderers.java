@@ -24,6 +24,7 @@ import com.minecart.yunxian.client.echo.EchoSpyglassUseRenderer;
 import com.minecart.yunxian.client.mechanical.MechanicalAcceleratorRenderer;
 import com.minecart.yunxian.client.mechanical.MechanicalCleanerRenderer;
 import com.minecart.yunxian.client.mechanical.PressureReliefHatchRenderer;
+import com.minecart.yunxian.client.mechanical.ResonanceLinkRenderer;
 import com.minecart.yunxian.client.mechanical.ResonanceTableRenderer;
 import com.minecart.yunxian.client.mechanical.SmartPressureReliefHatchRenderer;
 import com.minecart.yunxian.client.mechanical.SmartDrillRenderer;
@@ -127,6 +128,8 @@ public class ModRenderers {
         registerPartial(event, MechanicalAcceleratorRenderer.SHAFT);
         registerPartial(event, MechanicalCleanerRenderer.SHAFT);
         registerPartial(event, MechanicalCleanerRenderer.PROPELLER);
+        // 共振链接站盖在打包机 y=4 指示面板上的那层覆盖模型
+        registerPartial(event, ResonanceLinkRenderer.PACKAGER_PANEL);
 
         // Create 的护目镜彩蛋（蛙港 / 动力臂 / 烈焰人燃烧室）戴上我们的夜视仪时用的模型。同样必须赶在
         // 本次烘焙前引用，否则 PartialModel 的 bakedModel 一直是 null（同上面那几个 partial）
@@ -287,6 +290,10 @@ public class ModRenderers {
         event.registerBlockEntityRenderer(
                 ModBlockEntities.RESONANCE_TABLE.get(),
                 ResonanceTableRenderer::new);
+        // 共振链接站：覆盖层 + Create 的灯泡辉光（见 ResonanceLinkRenderer）
+        event.registerBlockEntityRenderer(
+                ModBlockEntities.RESONANCE_LINK.get(),
+                ResonanceLinkRenderer::new);
     }
     static final ModelResourceLocation ECHO_SPYGLASS_FLAT =
             new ModelResourceLocation(

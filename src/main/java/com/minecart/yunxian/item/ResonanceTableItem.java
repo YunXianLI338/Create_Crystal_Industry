@@ -1,8 +1,8 @@
 package com.minecart.yunxian.item;
 
 import com.minecart.yunxian.block.ResonanceTableBlock;
-import com.minecart.yunxian.blockentity.ResonanceTableBlockEntity;
 import com.minecart.yunxian.registry.ModDataComponents;
+import com.minecart.yunxian.resonance.ResonanceNetworkMember;
 import com.simibubi.create.foundation.utility.CreateLang;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -99,14 +99,13 @@ public class ResonanceTableItem extends BlockItem {
 
         Level level = context.getLevel();
         BlockPos pos = context.getClickedPos();
-        if (!(level.getBlockState(pos).getBlock() instanceof ResonanceTableBlock))
+        // 只认「共振网络成员」这个接口，而不认具体方块：以后再加成员（链接站）也不用回来改这里
+        if (!(level.getBlockEntity(pos) instanceof ResonanceNetworkMember member))
             return placeAndReport(context);
-        if (!(level.getBlockEntity(pos) instanceof ResonanceTableBlockEntity table))
-            return InteractionResult.PASS;
         if (level.isClientSide)
             return InteractionResult.SUCCESS;
 
-        assignFrequency(context.getItemInHand(), player, table.getNetwork());
+        assignFrequency(context.getItemInHand(), player, member.getNetwork());
         return InteractionResult.SUCCESS;
     }
 
@@ -180,10 +179,10 @@ public class ResonanceTableItem extends BlockItem {
         UUID network = networkFromStack(stack);
         if (network == null || level.isClientSide)
             return changed;
-        if (!(level.getBlockEntity(pos) instanceof ResonanceTableBlockEntity table))
+        if (!(level.getBlockEntity(pos) instanceof ResonanceNetworkMember member))
             return changed;
 
-        table.joinNetwork(network);
+        member.joinNetwork(network);
         return true;
     }
 }

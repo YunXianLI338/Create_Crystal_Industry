@@ -589,6 +589,7 @@
     "advancements.create_crystal_industry.resonance.paradox.description": "Put a Resonance Filter back on a table of its own network - infinite self-reference blew it apart",
 
     "block.create_crystal_industry.resonance_table": "Resonance Table",
+    "block.create_crystal_industry.resonance_link": "Resonance Link Station",
     "item.create_crystal_industry.resonance_filter": "Resonance Filter",
     "create_crystal_industry.resonance_filter.network_name.hint": "Network name",
     "create_crystal_industry.resonance_filter.network_name.unlinked": "Not linked to a network",

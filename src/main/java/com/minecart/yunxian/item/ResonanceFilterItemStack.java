@@ -1,7 +1,7 @@
 package com.minecart.yunxian.item;
 
-import com.minecart.yunxian.blockentity.ResonanceTableBlockEntity;
 import com.minecart.yunxian.registry.ModDataComponents;
+import com.minecart.yunxian.resonance.ResonanceNetworkMember;
 import com.minecart.yunxian.resonance.ResonanceRulesCache;
 import com.simibubi.create.content.logistics.filter.FilterItem;
 import com.simibubi.create.content.logistics.filter.FilterItemStack;
@@ -308,29 +308,32 @@ public class ResonanceFilterItemStack extends FilterItemStack {
             if (!link.freqId.equals(network))
                 continue;
 
-            if (!(link.blockEntity instanceof ResonanceTableBlockEntity table))
+            if (!(link.blockEntity instanceof ResonanceNetworkMember member))
                 continue;
 
             reachable++;
-            ItemStack onTable = table.getFilterSource();
-            if (onTable.isEmpty())
-                continue;   // 空台面本身不产出过滤器，也不能往 filters 里塞"接受一切"——
-                            // 那样一张空台子就能把整个网络放开，别的台子放什么都白搭
+            // 一个成员可能贡献多条规则（共振链接站的白名单），逐条包成过滤器；
+            // 空台面/空白名单本身不产出过滤器，也不能往 filters 里塞"接受一切"——
+            // 那样一个空成员就能把整个网络放开，别的成员放什么都白搭
+            for (ItemStack rule : member.getNetworkFilterContents()) {
+                if (rule.isEmpty())
+                    continue;
 
-            // 台面上放的是共振过滤器也<b>照样解析</b>：它绑的是别的网络时，
-            // 这一句就是"读别人在过滤什么"——跨网络的兼容性全靠它。
-            // 绑的是本网络、或者没绑网络时它自己读不出东西，由判定入口的
-            // RESOLVING_NETWORKS 护栏判成"读不到"。这里刻意不按物品类型特判，
-            // 一特判兼容性就没了，而环本来也不该由"物品类型"来识别。
-            //
-            // 完整镜像：台面上放列表过滤器就得到它的白/黑名单 + NBT 开关 + 18 格内容，
-            // 放属性过滤器就得到它的属性筛选，放普通物品就退化成「只匹配这个物品类型」
-            // （基类 FilterItemStack 走 FilterItem.testDirect → ItemHelper.sameItem）。
-            //
-            // 必须传副本：FilterItemStack.of 对 FilterItem 会调 trimFilterComponents，
-            // 那个方法会 remove 掉 ENCHANTMENTS 与 ATTRIBUTE_MODIFIERS —— 而 getFilterSource()
-            // 返回的是台面上那个物品栈本身，直接传进去等于把台上物品的附魔和属性修饰符抹掉。
-            filters.add(FilterItemStack.of(onTable.copy()));
+                // 规则本身是共振过滤器也<b>照样解析</b>：它绑的是别的网络时，
+                // 这一句就是"读别人在过滤什么"——跨网络的兼容性全靠它。
+                // 绑的是本网络、或者没绑网络时它自己读不出东西，由判定入口的
+                // RESOLVING_NETWORKS 护栏判成"读不到"。这里刻意不按物品类型特判，
+                // 一特判兼容性就没了，而环本来也不该由"物品类型"来识别。
+                //
+                // 完整镜像：台上放列表过滤器就得到它的白/黑名单 + NBT 开关 + 18 格内容，
+                // 放属性过滤器就得到它的属性筛选，放普通物品就退化成「只匹配这个物品类型」
+                // （基类 FilterItemStack 走 FilterItem.testDirect → ItemHelper.sameItem）。
+                //
+                // 必须传副本：FilterItemStack.of 对 FilterItem 会调 trimFilterComponents，
+                // 那个方法会 remove 掉 ENCHANTMENTS 与 ATTRIBUTE_MODIFIERS —— 而成员返回的
+                // 是它自己存着的那个栈本身，直接传进去等于把规则里的附魔和属性修饰符抹掉。
+                filters.add(FilterItemStack.of(rule.copy()));
+            }
         }
 
         // 一台都够不着（没加载 / 被拆）→ 什么都不通过，fail-closed，见类注释

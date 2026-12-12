@@ -10,6 +10,7 @@ import com.minecart.yunxian.block.FlammableSundaeBlock;
 import com.minecart.yunxian.block.MechanicalAcceleratorBlock;
 import com.minecart.yunxian.block.MechanicalCleanerBlock;
 import com.minecart.yunxian.block.PressureReliefHatchBlock;
+import com.minecart.yunxian.block.ResonanceLinkBlock;
 import com.minecart.yunxian.block.ResonanceTableBlock;
 import com.minecart.yunxian.block.SmartPressureReliefHatchBlock;
 import com.minecart.yunxian.block.SmartDrillBlock;
@@ -356,6 +357,16 @@ public final class ModBlocks {
     public static final DeferredBlock<Block> RESONANCE_TABLE = registerBlock("resonance_table",
             () -> new ResonanceTableBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.ANDESITE)),
             ResonanceTableItem::new);
+
+    /**
+     * 共振链接站：贴在打包机上，把拆包得到的物品接进共振网络，并让打包机的 linked 指示灯亮起。
+     * 属性照 Create 的仓储链接站（木质、贴面薄壳，不需要镐）。
+     */
+    public static final DeferredBlock<Block> RESONANCE_LINK = registerBlock("resonance_link",
+            () -> new ResonanceLinkBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(1.5F)
+                    .sound(SoundType.WOOD)));
 
     /**
      * 智能温控室：烧可燃冰沙，把正上方的工作盆顶到「无视热量条件」。

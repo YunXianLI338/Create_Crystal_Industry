@@ -5,6 +5,7 @@ import com.minecart.yunxian.item.ResonanceFilterItem;
 import com.minecart.yunxian.mixin.DepotBehaviourAccessor;
 import com.minecart.yunxian.registry.ModBlockEntities;
 import com.minecart.yunxian.registry.ModDataComponents;
+import com.minecart.yunxian.resonance.ResonanceNetworkMember;
 import com.minecart.yunxian.resonance.ResonanceNetworkNames;
 import com.minecart.yunxian.resonance.ResonanceParadox;
 import com.simibubi.create.content.logistics.depot.DepotBehaviour;
@@ -63,7 +64,7 @@ import java.util.UUID;
  * 每个共振台<b>刚放下时</b>会在构造器里拿到一个随机的新 id，也就是"每放一个台子就是一个新网络"；
  * 要并进别的网络，用手持的共振过滤器右键它（见 {@code ResonanceFilterItem#useOn}）。
  */
-public class ResonanceTableBlockEntity extends SmartBlockEntity {
+public class ResonanceTableBlockEntity extends SmartBlockEntity implements ResonanceNetworkMember {
 
     public DepotBehaviour depotBehaviour;
     public LogisticallyLinkedBehaviour linkBehaviour;
@@ -245,8 +246,20 @@ public class ResonanceTableBlockEntity extends SmartBlockEntity {
     }
 
     /** 本台所在网络的 id。新放下的台子各有一个随机 id，也就是默认自成一个网络。 */
+    @Override
     public UUID getNetwork() {
         return linkBehaviour.freqId;
+    }
+
+    /**
+     * 共振台对网络的贡献就是「台面上那一件」。
+     * <p>
+     * 包成列表是为了和共振链接站对齐：链接站拆包后可能往白名单里写好几件，网络侧的三个
+     * 消费方（过滤器、名字牌、同步快照）统一按「成员 → 若干条规则」来遍历。
+     */
+    @Override
+    public List<ItemStack> getNetworkFilterContents() {
+        return List.of(getFilterSource());
     }
 
     /** 本台所在网络的名字，没有名字就是空串。名字牌读它。 */
@@ -351,23 +364,25 @@ public class ResonanceTableBlockEntity extends SmartBlockEntity {
 
                 if (!link.freqId.equals(network))
                     continue;
-                if (!(link.blockEntity instanceof ResonanceTableBlockEntity other))
+                if (!(link.blockEntity instanceof ResonanceNetworkMember member))
                     continue;
 
-                ItemStack onTable = other.getFilterSource();
-                if (onTable.isEmpty())
-                    continue;
+                // 一个成员可能贡献多条规则（共振链接站的白名单），逐条展开
+                for (ItemStack onTable : member.getNetworkFilterContents()) {
+                    if (onTable.isEmpty())
+                        continue;
 
-                // 台面上是共振过滤器：绑了别的网络就跟着走进去；绑的是这条链上的网络（环）
-                // 或者根本没绑网络的，都展开不出东西，跳过。
-                if (onTable.getItem() instanceof ResonanceFilterItem) {
-                    UUID next = onTable.get(ModDataComponents.RESONANCE_NETWORK.get());
-                    if (next != null)
-                        collectNetworkText(next, clientSide, texts, visited, depth + 1);
-                    continue;
+                    // 规则本身是共振过滤器：绑了别的网络就跟着走进去；绑的是这条链上的网络（环）
+                    // 或者根本没绑网络的，都展开不出东西，跳过。
+                    if (onTable.getItem() instanceof ResonanceFilterItem) {
+                        UUID next = onTable.get(ModDataComponents.RESONANCE_NETWORK.get());
+                        if (next != null)
+                            collectNetworkText(next, clientSide, texts, visited, depth + 1);
+                        continue;
+                    }
+
+                    collectFilterText(onTable, texts, 0);
                 }
-
-                collectFilterText(onTable, texts, 0);
             }
         } finally {
             visited.remove(network);
@@ -467,6 +482,7 @@ public class ResonanceTableBlockEntity extends SmartBlockEntity {
      * 摘掉之后再 {@code keepAlive} 一次，让它在<b>本 tick</b> 就挂到新 id 下（否则要等下一次
      * lazyTick，默认 10 tick 之后才生效）。
      */
+    @Override
     public void joinNetwork(UUID network) {
         if (linkBehaviour.freqId.equals(network))
             return;

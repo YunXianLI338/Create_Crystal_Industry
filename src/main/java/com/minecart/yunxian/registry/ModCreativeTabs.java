@@ -61,6 +61,7 @@ public final class ModCreativeTabs {
                         // 水晶电池还是半成品，暂时不上物品栏（方块与物品仍在注册表里，/give 能拿到）；
                         // 做完之后把这一行加回来即可
                         output.accept(ModBlocks.RESONANCE_TABLE.get());
+                        output.accept(ModBlocks.RESONANCE_LINK.get());
                         output.accept(ModItems.RESONANCE_FILTER.get());
                         output.accept(ModItems.ECHO_SPYGLASS.get());
                         output.accept(ModItems.NIGHT_VISION_GOGGLES.get());

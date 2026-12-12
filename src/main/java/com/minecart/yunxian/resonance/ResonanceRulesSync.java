@@ -1,6 +1,5 @@
 package com.minecart.yunxian.resonance;
 
-import com.minecart.yunxian.blockentity.ResonanceTableBlockEntity;
 import com.minecart.yunxian.item.ResonanceFilterItem;
 import com.minecart.yunxian.network.ResonanceRulesPayload;
 import com.minecart.yunxian.registry.ModDataComponents;
@@ -116,27 +115,28 @@ public final class ResonanceRulesSync {
                     continue;
 
                 List<ItemStack> rules = new ArrayList<>();
-                int tableCount = 0;
+                int memberCount = 0;
                 for (LogisticallyLinkedBehaviour link : LogisticallyLinkedBehaviour.getAllPresent(network, false)) {
                     // 客户端那张表要等 400 tick 才清掉旧网络，服务端 remove() 是即时的；
                     // 这里照样核一遍 id，和判定侧保持同一套谨慎
                     if (!link.freqId.equals(network))
                         continue;
-                    if (!(link.blockEntity instanceof ResonanceTableBlockEntity table))
+                    if (!(link.blockEntity instanceof ResonanceNetworkMember member))
                         continue;
 
-                    tableCount++;
-                    ItemStack onTable = table.getFilterSource();
-                    if (onTable.isEmpty())
-                        continue;
-                    if (rules.size() >= ResonanceRulesPayload.MAX_RULES)
-                        continue;
-                    rules.add(onTable.copy());
+                    memberCount++;
+                    for (ItemStack onTable : member.getNetworkFilterContents()) {
+                        if (onTable.isEmpty())
+                            continue;
+                        if (rules.size() >= ResonanceRulesPayload.MAX_RULES)
+                            continue;
+                        rules.add(onTable.copy());
+                    }
                 }
 
-                // 一台都够不着也照发（tableCount = 0）：客户端据此把这一格判成"读不到"，
+                // 一个成员都够不着也照发（memberCount = 0）：客户端据此把这一格判成"读不到"，
                 // 而不是继续用上一份可能已经过时的快照
-                payloads.add(new ResonanceRulesPayload(network, rules, tableCount));
+                payloads.add(new ResonanceRulesPayload(network, rules, memberCount));
 
                 for (ItemStack rule : rules) {
                     UUID nested = networkOf(rule);

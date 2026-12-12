@@ -99,6 +99,13 @@ public final class ModBlockEntities {
                     ModBlocks.RESONANCE_TABLE.get()
             ).build(null));
 
+    // 共振链接站：贴打包机，复用 Create 的「辉光灯泡」基类，只有脉冲同步那一层是自己补的
+    public static final Supplier<BlockEntityType<ResonanceLinkBlockEntity>> RESONANCE_LINK =
+            BLOCK_ENTITIES.register("resonance_link", () -> BlockEntityType.Builder.of(
+                    ResonanceLinkBlockEntity::new,
+                    ModBlocks.RESONANCE_LINK.get()
+            ).build(null));
+
     // 智能温控室：可燃冰沙的罐 + 每 8 tick 扣 5 mB，方块状态上的 blaze 档位由罐现算（见该类注释）
     public static final Supplier<BlockEntityType<SmartTemperatureChamberBlockEntity>> SMART_TEMPERATURE_CHAMBER =
             BLOCK_ENTITIES.register("smart_temperature_chamber", () -> BlockEntityType.Builder.of(

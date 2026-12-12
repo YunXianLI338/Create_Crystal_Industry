@@ -586,6 +586,7 @@
     "advancements.create_crystal_industry.resonance.paradox.description": "让共振过滤器指向自己，并因为振动过猛而爆炸",
 
     "block.create_crystal_industry.resonance_table": "共振台",
+    "block.create_crystal_industry.resonance_link": "共振链接站",
     "item.create_crystal_industry.resonance_filter": "共振过滤器",
     "create_crystal_industry.resonance_filter.network_name.hint": "网络名称",
     "create_crystal_industry.resonance_filter.network_name.unlinked": "未接入共振网络, 潜行右键一个共振台以接入共振网络",
