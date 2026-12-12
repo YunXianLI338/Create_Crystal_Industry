@@ -56,6 +56,13 @@ public abstract class StockKeeperRequestScreenMixin {
         if (encodeRequester)
             return new PackageOrderRequestPacket(pos, order, address, encodeRequester);
 
+        StringBuilder types = new StringBuilder();
+        for (CraftableBigItemStack craftable : recipesToOrder)
+            types.append(craftable.recipe != null ? craftable.recipe.getClass().getSimpleName() : "null").append(' ');
+        org.slf4j.LoggerFactory.getLogger("create_crystal_industry")
+                .info("[resonance-link] 客户端发单：recipesToOrder={} [{}] 原 craftList={}",
+                        recipesToOrder.size(), types.toString().trim(), order.orderedCrafts().size());
+
         List<CraftingEntry> crafts = new ArrayList<>(order.orderedCrafts());
         boolean added = false;
         for (CraftableBigItemStack craftable : recipesToOrder) {
@@ -73,6 +80,9 @@ public abstract class StockKeeperRequestScreenMixin {
 
         if (!added)
             return new PackageOrderRequestPacket(pos, order, address, encodeRequester);
+        org.slf4j.LoggerFactory.getLogger("create_crystal_industry")
+                .info("[resonance-link] 客户端加产物提示：recipesToOrder={} craftList {} -> {}",
+                        recipesToOrder.size(), order.orderedCrafts().size(), crafts.size());
         return new PackageOrderRequestPacket(pos, new PackageOrderWithCrafts(order.orderedStacks(), crafts), address,
                 encodeRequester);
     }
