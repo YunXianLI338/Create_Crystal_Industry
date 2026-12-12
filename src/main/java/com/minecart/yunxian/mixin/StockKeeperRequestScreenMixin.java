@@ -39,9 +39,6 @@ import net.minecraft.world.item.crafting.CraftingRecipe;
 @Mixin(StockKeeperRequestScreen.class)
 public abstract class StockKeeperRequestScreenMixin {
 
-    /** 「产物提示」条目的标记：真实网格的 craft 次数恒 ≥ 1，用它 0 与真实网格区分。 */
-    public static final int PRODUCT_HINT_COUNT = 0;
-
     @Shadow
     public List<CraftableBigItemStack> recipesToOrder;
 
@@ -68,8 +65,9 @@ public abstract class StockKeeperRequestScreenMixin {
             ItemStack product = craftable.stack;
             if (product.isEmpty())
                 continue;
+            // count = 0 是「产物提示」的标记：真实网格的 craft 次数恒 ≥ 1
             crafts.add(new CraftingEntry(
-                    new PackageOrder(List.of(new BigItemStack(product.copyWithCount(1), 1))), PRODUCT_HINT_COUNT));
+                    new PackageOrder(List.of(new BigItemStack(product.copyWithCount(1), 1))), 0));
             added = true;
         }
 
