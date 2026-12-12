@@ -8,23 +8,18 @@ import org.jetbrains.annotations.Nullable;
 
 import com.minecart.yunxian.block.ResonanceLinkBlock;
 import com.minecart.yunxian.registry.ModBlockEntities;
+import com.minecart.yunxian.resonance.PackageProducts;
 import com.minecart.yunxian.resonance.ResonanceNetworkMember;
 import com.simibubi.create.AllDataComponents;
-import com.simibubi.create.AllRecipeTypes;
 import com.simibubi.create.AllSoundEvents;
-import com.simibubi.create.content.kinetics.crafter.RecipeGridHandler;
-import com.simibubi.create.content.logistics.BigItemStack;
 import com.simibubi.create.content.logistics.box.PackageItem;
 import com.simibubi.create.content.logistics.packager.PackagerBlockEntity;
 import com.simibubi.create.content.logistics.packager.repackager.RepackagerBlockEntity;
 import com.simibubi.create.content.logistics.packagerLink.WiFiParticle;
-import com.simibubi.create.content.logistics.stockTicker.PackageOrder;
 import com.simibubi.create.content.logistics.stockTicker.PackageOrderWithCrafts;
-import com.simibubi.create.content.logistics.stockTicker.PackageOrderWithCrafts.CraftingEntry;
 import com.simibubi.create.content.redstone.displayLink.LinkWithBulbBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import com.simibubi.create.content.logistics.packagerLink.LogisticallyLinkedBehaviour;
-import com.simibubi.create.infrastructure.config.AllConfigs;
 
 import net.createmod.catnip.math.AngleHelper;
 import net.createmod.catnip.math.VecHelper;
@@ -36,9 +31,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.CraftingInput;
-import net.minecraft.world.item.crafting.RecipeType;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.phys.Vec3;
@@ -71,9 +63,6 @@ public class ResonanceLinkBlockEntity extends LinkWithBulbBlockEntity implements
     /** 拆包粒子相对方块中心的竖直偏移（格子单位），0.5 就是方块正中。 */
     public static final double PARTICLE_UP_OFFSET = 0.2;
 
-    /** 合成网格固定 3×3。 */
-    private static final int CRAFTING_GRID_SIZE = 9;
-
     /** 白名单条目上限，防跨维度刷数量。 */
     private static final int MAX_WHITELIST_ENTRIES = 64;
 
@@ -82,6 +71,14 @@ public class ResonanceLinkBlockEntity extends LinkWithBulbBlockEntity implements
      * （见 {@link ResonanceNetworkMember#getNetworkFilterContents()}）。
      */
     private final List<ItemStack> whitelist = new ArrayList<>();
+
+    /**
+     * 上一次解读的订单 id；{@code -1} 表示还没有解读过。用来识别「同一个订单的后续包裹」：
+     * Create 只会把订单上下文挂在<b>第一个包裹</b>上（{@code LogisticsManager#findPackagersForRequest}
+     * 第 168 行 {@code context = null}），输入物品分散在多个容器时，第二个包裹就没有配方信息了，
+     * 那时候不能拿它的原料去覆盖第一个包裹解析出来的产物。
+     */
+    private int lastOrderId = -1;
 
     public ResonanceLinkBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.RESONANCE_LINK.get(), pos, state);
@@ -159,9 +156,18 @@ public class ResonanceLinkBlockEntity extends LinkWithBulbBlockEntity implements
         if (!isNetworkPackage(box))
             return;
 
-        whitelist.clear();
-        for (ItemStack stack : resolvePackageContents(box))
-            addToWhitelist(stack);
+        int orderId = PackageItem.getOrderId(box);
+        boolean carriesRecipeInfo = carriesRecipeInfo(box);
+        boolean continuation = orderId != -1 && orderId == lastOrderId;
+
+        // 同一订单的后续包裹往往带着「空上下文」（Create 只把订单细节挂在第一个包裹上）。
+        // 这时保留第一个包裹解析出来的白名单，否则多容器订单会被第二包的原料覆盖回去。
+        if (!(continuation && !carriesRecipeInfo && !whitelist.isEmpty())) {
+            whitelist.clear();
+            for (ItemStack stack : resolvePackageContents(box))
+                addToWhitelist(stack);
+        }
+        lastOrderId = orderId;
 
         setChanged();
         sendData();
@@ -173,65 +179,21 @@ public class ResonanceLinkBlockEntity extends LinkWithBulbBlockEntity implements
         return box.has(AllDataComponents.PACKAGE_ORDER_DATA);
     }
 
+    /** 包裹是否带着配方条目（带产物提示或合成网格）；没有就只说明它是订单里「不带细节」的后续包裹。 */
+    private static boolean carriesRecipeInfo(ItemStack box) {
+        PackageOrderWithCrafts order = PackageItem.getOrderContext(box);
+        return order != null && !order.orderedCrafts()
+                .isEmpty();
+    }
+
     /** 包裹要被记进白名单的物品；空列表表示这次解读没有解析出任何产物。 */
     private List<ItemStack> resolvePackageContents(ItemStack box) {
         PackageOrderWithCrafts order = PackageItem.getOrderContext(box);
         if (order != null && !order.orderedCrafts()
-                .isEmpty()) {
-            List<ItemStack> products = new ArrayList<>();
-            for (CraftingEntry entry : order.orderedCrafts()) {
-                if (entry.count() <= 0) {
-                    // 发货端写进来的产物提示：一条就是「这次要做的东西」
-                    collectHintedProducts(entry.pattern(), products);
-                    continue;
-                }
-                ItemStack product = resolveCraftingResult(entry.pattern()
-                        .stacks());
-                if (!product.isEmpty())
-                    products.add(product);
-            }
-            // 有配方信息却一条都没解析出来（碎片包裹、配方被数据包改过）时不猜，也不退回原料
-            return products;
-        }
+                .isEmpty())
+            // 有配方信息就只认产物；一条都没解析出来（碎片包裹、配方被数据包改过）时不猜，也不退回原料
+            return PackageProducts.resolve(getLevel(), order);
         return packagedStacks(box);
-    }
-
-    /** 把一条产物提示里的物品按「一种一个」收进列表。 */
-    private static void collectHintedProducts(PackageOrder pattern, List<ItemStack> products) {
-        for (BigItemStack hinted : pattern.stacks())
-            if (!hinted.stack.isEmpty())
-                products.add(hinted.stack.copyWithCount(1));
-    }
-
-    /**
-     * 照抄 {@code RecipeGridHandler#tryToApplyRecipe}：先按服务器配置尝试普通合成配方，
-     * 失败再试机械动力的 {@code mechanical_crafting} 配方。这样解析结果与机械合成器一致。
-     */
-    private ItemStack resolveCraftingResult(List<BigItemStack> pattern) {
-        if (pattern.isEmpty() || pattern.size() > CRAFTING_GRID_SIZE)
-            return ItemStack.EMPTY;
-
-        List<ItemStack> grid = new ArrayList<>(CRAFTING_GRID_SIZE);
-        for (int i = 0; i < CRAFTING_GRID_SIZE; i++) {
-            ItemStack stack = i < pattern.size() ? pattern.get(i).stack : ItemStack.EMPTY;
-            grid.add(stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1));
-        }
-
-        CraftingInput input = CraftingInput.of(3, 3, grid);
-        Level level = getLevel();
-        ItemStack result = ItemStack.EMPTY;
-
-        if (AllConfigs.server().recipes.allowRegularCraftingInCrafter.get())
-            result = level.getRecipeManager()
-                    .getRecipeFor(RecipeType.CRAFTING, input, level)
-                    .filter(recipe -> RecipeGridHandler.isRecipeAllowed(recipe, input))
-                    .map(recipe -> recipe.value().assemble(input, level.registryAccess()))
-                    .orElse(ItemStack.EMPTY);
-        if (result.isEmpty())
-            result = AllRecipeTypes.MECHANICAL_CRAFTING.find(input, level)
-                    .map(recipe -> recipe.value().assemble(input, level.registryAccess()))
-                    .orElse(ItemStack.EMPTY);
-        return result;
     }
 
     /** 普通包裹：把内容物（非空槽位）原样交出来。 */
@@ -321,6 +283,7 @@ public class ResonanceLinkBlockEntity extends LinkWithBulbBlockEntity implements
             if (!stack.isEmpty())
                 list.add(stack.saveOptional(registries));
         tag.put("Whitelist", list);
+        tag.putInt("LastOrderId", lastOrderId);
     }
 
     @Override
@@ -332,6 +295,8 @@ public class ResonanceLinkBlockEntity extends LinkWithBulbBlockEntity implements
         ListTag list = tag.getList("Whitelist", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++)
             whitelist.add(ItemStack.parseOptional(registries, list.getCompound(i)));
+
+        lastOrderId = tag.contains("LastOrderId") ? tag.getInt("LastOrderId") : -1;
 
         // 基类只负责把辉光脉冲起来；声音和粒子在这一层补
         if (clientPacket && tag.contains("Pulse"))

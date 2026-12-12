@@ -12,6 +12,19 @@ section at the top.
 
 ---
 
+## 1.0.18-beta.1 · 2026-12-12
+
+### Added
+
+- Packages that carry order data now show a rose-quartz coloured "Target products: …" line in their tooltip, so you can tell what an order will produce without opening it; plain packages with no recipe information gain no such line.
+- When ordering from a Stock Keeper, the products of **non-crafting recipes** — furnace, smoker, blast furnace, stonecutter, compacting and the like — now travel with the package too, so a receiving Resonance Link Station can read the final product about to be crafted.
+
+### Fixed
+
+- When an order's ingredients are spread over several Packagers, every package after the first keeps its "target products" hint, so each one still shows what the order will produce.
+- The Repackager no longer mistakes the product hint for a crafting recipe and spits out a dummy package holding the product itself (ordering Andesite Alloy no longer conjures an extra "Andesite Alloy x1" package).
+- Repacked packages keep carrying the product information, so Resonance Link Stations further down the line can still read the target product.
+
 ## 1.0.17-beta.1 · 2026-12-12
 
 ### Added

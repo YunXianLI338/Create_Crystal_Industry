@@ -595,6 +595,7 @@
     "create_crystal_industry.resonance_filter.network_name.unlinked": "Not linked to a network",
     "create_crystal_industry.resonance_filter.unlinked.summary": "Not linked to a network; it filters only itself",
     "create_crystal_industry.resonance_filter.network_name.tooltip": "Network name: %s",
+    "create_crystal_industry.package.target_products": "Target products: %s",
     "create_crystal_industry.resonance_filter.mode.blacklist": "Blacklist",
     "create_crystal_industry.resonance_filter.mode.blacklist.description": "Items the network matches are rejected; everything else passes.",
     "create_crystal_industry.resonance_filter.mode.whitelist": "Whitelist",

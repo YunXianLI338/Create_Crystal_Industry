@@ -4,6 +4,7 @@
     "package": "com.minecart.yunxian.mixin",
     "compatibilityLevel": "JAVA_21",
     "mixins": [
+        "LogisticsManagerMixin",
         "AirCurrentMixin",
         "NozzleBlockEntityMixin",
         "ChuteBlockEntityMixin",
@@ -21,7 +22,8 @@
         "BlazeBurnerBlockMixin",
         "PackagerBlockEntityLinkMixin",
         "PackagerBlockEntityUnwrapMixin",
-        "PackagerBlockUseItemOnMixin"
+        "PackagerBlockUseItemOnMixin",
+        "PackageRepackageHelperMixin"
     ],
     "client": [
         "LevelChunkMixin",

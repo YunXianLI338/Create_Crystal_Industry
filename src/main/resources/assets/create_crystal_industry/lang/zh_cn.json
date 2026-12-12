@@ -592,6 +592,7 @@
     "create_crystal_industry.resonance_filter.network_name.unlinked": "未接入共振网络, 潜行右键一个共振台以接入共振网络",
     "create_crystal_industry.resonance_filter.unlinked.summary": "未接入网络，只过滤自身",
     "create_crystal_industry.resonance_filter.network_name.tooltip": "网络名称：%s",
+    "create_crystal_industry.package.target_products": "目标产物：%s",
     "create_crystal_industry.resonance_filter.mode.blacklist": "黑名单",
     "create_crystal_industry.resonance_filter.mode.blacklist.description": "网络匹配的物品不通过，其余全部通过。",
     "create_crystal_industry.resonance_filter.mode.whitelist": "白名单",
