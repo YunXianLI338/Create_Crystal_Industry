@@ -21,7 +21,8 @@
         "BlazeBurnerBlockMixin",
         "PackagerBlockEntityLinkMixin",
         "PackagerBlockEntityUnwrapMixin",
-        "PackagerBlockUseItemOnMixin"
+        "PackagerBlockUseItemOnMixin",
+        "PackageOrderRequestPacketMixin"
     ],
     "client": [
         "LevelChunkMixin",
